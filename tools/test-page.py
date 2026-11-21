@@ -92,5 +92,44 @@ for name, target in sorted(filled.items()):
 
 check('no value of pimd\'s set with .html()', re.findall(r'\.html\((?!value)', script), [])
 
+# the page's presentation: each tab's one line and full help switch, the explanations as help blocks, and what
+# an empty table or grid says
+check('Status and Interfaces open with a bar and OPNsense\'s full help switch',
+      [('id="show_all_help_%s"' % tab) in markup for tab in ('status', 'interfaces')], [True, True])
+check('the explanations are help blocks the switch shows',
+      len(re.findall(r'class="hidden text-muted ui-note" data-for="help_for_(?:status|interfaces)"', markup)), 3)
+check('the lines with and without os-xgs-npu: the state shows the outer element, the help the inner',
+      [bool(re.search(r'<div id="%s" style="display: none;"><div class="hidden' % i, markup)) for i in ('pm-project', 'pm-alone')],
+      [True, True])
+check('an empty Status table: off first, then not running, then its own text',
+      [s in script for s in ("const none = !on ?", "(!data.running ?", "none || empty_text[name]")], [True, True, True])
+empty_block = script.split('const empty_text = {', 1)[1].split('};', 1)[0]
+check('an empty text for every table the page fills', sorted(re.findall(r"^\s+'(\w+)': ", empty_block, re.M)), sorted(filled))
+
+# empty_by_grid and empty_line, run under node with a stand-in for $(): the line follows each load of the grid
+part = js.split('function empty_line', 1)[1].split('/* the interfaces pimd runs on', 1)[0]
+driver = r"""
+const shown = {};
+function plain(v) { return String(v); }
+function $(target) { return {text: function (t) { shown.text = t; return this; }, toggle: function (v) { shown.on = v; return this; }}; }
+function empty_line""" + part + r"""
+const g = empty_by_grid('#x', 'none yet');
+const out = [];
+function load(request, response) { g.requestHandler(request); g.responseHandler(response); out.push(shown.on); }
+load({}, {rows: []});
+load({searchPhrase: 'lan'}, {rows: []});
+load({}, {rows: [{uuid: 'a'}]});
+load({}, {rows: []});
+load({}, {error: 'x'});
+console.log(JSON.stringify([out, shown.text]));
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = os.path.join(tmp, 'grid.js')
+    with open(path, 'w', encoding='utf-8') as handle:
+        handle.write(driver)
+    done = subprocess.run([node, path], capture_output=True, text=True)
+    check('the Interfaces grid\'s empty line: none, a search, a row added, the last deleted, a failed call',
+          done.stdout.strip(), '[[true,false,false,true,false],"none yet"]')
+
 print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)
 sys.exit(1 if failures else 0)

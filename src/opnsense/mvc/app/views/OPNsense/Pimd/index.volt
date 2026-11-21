@@ -23,6 +23,9 @@
     .xgs-head { padding-top: 5px; padding-bottom: 5px; font-size: 16px; }
     /* KIT-CSS-END */
     .pm-note { padding: 0 15px 10px; }
+    .ui-note { padding: 0 15px 10px; }
+    .ui-bar { padding: 10px 15px; }
+    .ui-bar .pull-right > * { margin-inline-start: 6px; }
     .pm-foot { padding: 0 15px 15px; }
     .pm-quiet > span { display: block; }
     .pm-table { padding: 0 15px 15px; }
@@ -81,11 +84,20 @@
             'interfaces': ['#pm-interfaces', [iface, 'state', 'address', 'hello', 'nbr', 'dr_address', 'dr_priority']]
         };
 
-        function fill(target, columns, rows) {
+        /* what an empty table says: why it is empty, and what makes a row come */
+        const empty_text = {
+            'neighbors': "{{ lang._('No PIM router has answered on these interfaces yet.') }}",
+            'routes': "{{ lang._('No multicast route yet: one is made when a source sends to a group joined here.') }}",
+            'rps': "{{ lang._('No rendezvous point is known yet.') }}",
+            'groups': "{{ lang._('No host has joined a group on these interfaces yet.') }}",
+            'interfaces': "{{ lang._('pimd runs on no interface yet.') }}"
+        };
+
+        function fill(target, columns, rows, none) {
             const $body = $(target).find('tbody').empty();
             if (!rows.length) {
                 $body.append($('<tr/>').append($('<td class="text-muted"/>').attr('colspan', columns.length)
-                    .text(plain("{{ lang._('None.') }}"))));
+                    .text(plain(none))));
                 return;
             }
             $.each(rows, function (i, row) {
@@ -145,8 +157,11 @@
                 rp || fixed || '-', rp ? "{{ lang._('as pimd has it') }}" : (on && data.running ?
                     "{{ lang._('pimd knows none yet') }}" : "{{ lang._('from the settings') }}")));
 
+            /* off, or not running, first: then every table is empty for that one reason */
+            const none = !on ? "{{ lang._('PIM Multicast is off: turn it on in Settings.') }}" :
+                (!data.running ? "{{ lang._('pimd is not running: its card says why.') }}" : '');
             $.each(tables, function (name, table) {
-                fill(table[0], table[1], data[name] || []);
+                fill(table[0], table[1], data[name] || [], none || empty_text[name]);
             });
             $('#pm-off').toggle(!on);
             $('#pm-project').toggle(on && !!data.project);
@@ -163,6 +178,27 @@
             updateServiceControlUI('pimd');
         }
 
+        function empty_line(target, empty, text) {
+            $(target).text(plain(text)).toggle(!!empty);
+        }
+
+        /* The line under an empty grid, from the grid's own loads, so it follows an add and a delete too; not
+           after a search that found nothing, and not where the answer is no list of rows. */
+        function empty_by_grid(target, text) {
+            let phrase = '';
+            return {
+                requestHandler: function (request) {
+                    phrase = request && request.searchPhrase ? String(request.searchPhrase) : '';
+                    return request;
+                },
+                responseHandler: function (response) {
+                    const rows = response && Array.isArray(response.rows) ? response.rows : null;
+                    empty_line(target, !phrase && rows !== null && !rows.length, text);
+                    return response;
+                }
+            };
+        }
+
         /* the interfaces pimd runs on: OPNsense's grid, the API escaping what it returns */
         $('#grid-interfaces').UIBootgrid({
             search: '/api/pimd/settings/search_interfaces',
@@ -170,7 +206,8 @@
             set: '/api/pimd/settings/set_interface/',
             add: '/api/pimd/settings/add_interface/',
             del: '/api/pimd/settings/del_interface/',
-            toggle: '/api/pimd/settings/toggle_interface/'
+            toggle: '/api/pimd/settings/toggle_interface/',
+            options: empty_by_grid('#pm-interfaces-empty', "{{ lang._('No interface yet: add two with the + button, then Apply.') }}")
         });
 
         $('#refreshAct').click(function () {
@@ -237,8 +274,6 @@
 <div class="text-muted clearfix pm-quiet" style="padding: 0 0 10px;">
     <button id="refreshAct" class="btn btn-default btn-xs pull-right" type="button" title="{{ lang._('Refresh') }}"><i class="fa fa-fw fa-refresh"></i></button>
     <span id="pm-off" style="display: none;">{{ lang._('PIM Multicast is off: pimd does not run and no multicast is routed.') }}</span>
-    <span id="pm-project" style="display: none;">{{ lang._('os-xgs-npu is installed: whether its fast path leaves a routed multicast stream to the host is not measured yet.') }}</span>
-    <span id="pm-alone" style="display: none;">{{ lang._('Without os-xgs-npu pf alone carries the traffic.') }}</span>
 </div>
 
 <ul class="nav nav-tabs" data-tabs="tabs" id="maintabs">
@@ -249,6 +284,14 @@
 
 <div class="tab-content content-box">
     <div id="status" class="tab-pane active">
+        <div class="ui-bar clearfix">
+            <span class="pull-right">
+                <span><i class="fa fa-info-circle fa-sm fa-fw text-primary"></i> <small>{{ lang._('full help') }}</small> <a href="#"><i class="fa fa-toggle-off fa-fw text-danger" id="show_all_help_status"></i></a></span>
+            </span>
+            <span class="text-muted">{{ lang._('What pimd has now, as pimctl reads it.') }}</span>
+        </div>
+        <div id="pm-project" style="display: none;"><div class="hidden text-muted ui-note" data-for="help_for_status">{{ lang._('os-xgs-npu is installed: whether its fast path leaves a routed multicast stream to the host is not measured yet.') }}</div></div>
+        <div id="pm-alone" style="display: none;"><div class="hidden text-muted ui-note" data-for="help_for_status">{{ lang._('Without os-xgs-npu pf alone carries the traffic.') }}</div></div>
         <div class="xgs-head pm-note">{{ lang._('Neighbours') }}</div>
         <div class="pm-table table-responsive">
             <table id="pm-neighbors" class="table table-condensed table-striped">
@@ -302,6 +345,15 @@
         </div>
     </div>
     <div id="interfaces" class="tab-pane">
+        <div class="ui-bar clearfix">
+            <span class="pull-right">
+                <span><i class="fa fa-info-circle fa-sm fa-fw text-primary"></i> <small>{{ lang._('full help') }}</small> <a href="#"><i class="fa fa-toggle-off fa-fw text-danger" id="show_all_help_interfaces"></i></a></span>
+            </span>
+            <span class="text-muted">{{ lang._('The interfaces pimd runs on.') }}</span>
+        </div>
+        <div class="hidden text-muted ui-note" data-for="help_for_interfaces">
+            {{ lang._('pimd runs on these interfaces only, two at least. The plugin passes PIM and IGMP in on them with rules of its own; the stream itself needs a pass rule of yours on its source\'s interface, as any traffic through the firewall.') }}
+        </div>
         <table id="grid-interfaces" class="table table-condensed table-hover table-striped" data-editDialog="DialogInterface">
             <thead>
                 <tr>
@@ -324,9 +376,7 @@
                 </tr>
             </tfoot>
         </table>
-        <div class="text-muted pm-note">
-            {{ lang._('pimd runs on these interfaces only, two at least. The plugin passes PIM and IGMP in on them with rules of its own; the stream itself needs a pass rule of yours on its source\'s interface, as any traffic through the firewall.') }}
-        </div>
+        <div id="pm-interfaces-empty" class="text-muted ui-note" style="display: none;"></div>
         <div class="pm-foot">
             <button id="applyInterfacesAct" class="btn btn-primary" type="button"><b>{{ lang._('Apply') }}</b> <i id="pm-interfaces-progress"></i></button>
             <div id="pm-interfaces-result" style="display: none; padding-top: 10px;"></div>
