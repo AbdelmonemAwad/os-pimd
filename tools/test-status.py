@@ -6,18 +6,20 @@
 in lower case and underscores, null where pimd has no value (its ipc.c) - and a config.xml naming the
 interfaces. Every address in it is a documentation one.
 
-What is checked: off, nothing asked and no error; on with pimd's socket missing, nothing asked and the
-error said; on and running, each of the five tables read with its columns alone, every value a string, a
+What is checked: off, nothing asked and no error; on with pimd's socket missing, nothing asked and its
+code said; on and running, each of the five tables read with its columns alone, every value a string, a
 null an empty one, the interface's OPNsense name and description beside its device, an unknown device
-left without them, the mrt summary kept; a table pimctl refuses left empty with the first error said
-while the others are read; an answer that is not JSON, or not an object, said; pimctl missing or stuck
-said; whether os-xgs-npu is installed; and the script's own run: one JSON line and exit 0, even when
-config.xml cannot be read.
+left without them, the mrt summary kept; a table pimctl refuses left empty with the first error's code
+and pimctl's own words said while the others are read; an answer that is not JSON, or not an object,
+pimctl missing or stuck, each by its code; every code one the page has its own sentence for; whether
+os-xgs-npu is installed; and the script's own run: one JSON line and exit 0, even when config.xml cannot
+be read.
 
     python3 tools/test-status.py"""
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -117,14 +119,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check('off, pimd not running: nothing asked, no error, not running', (words, result['error'], result['running'],
                                                                           result['enabled']), ([], None, False, False))
     result, words = run(socket=False)
-    check('on, pimd\'s socket missing: nothing asked, the error said', (words, result['running'], result['error']),
-          ([], False, 'pimd is not running: its socket %s is not there.' % sock))
+    check('on, pimd\'s socket missing: nothing asked, its code said, no detail', (words, result['running'],
+                                                                                    result['error'], result['detail']),
+          ([], False, 'no_socket', ''))
 
     result, words = run(xgs=True)
     check('running: the five tables asked for, by pimctl -j', words,
           ['-j show neighbor', '-j show mrt', '-j show rp', '-j show interface', '-j show igmp groups'])
-    check('running: no error, running, enabled, os-xgs-npu seen', (result['error'], result['running'], result['enabled'],
-                                                                   result['project']), (None, True, True, True))
+    check('running: no error, running, enabled, os-xgs-npu seen', (result['error'], result['detail'], result['running'],
+                                                                   result['enabled'], result['project']),
+          (None, '', True, True, True))
     check('neighbours: its columns, strings, the interface named', result['neighbors'][0],
           {'interface': 'igb2', 'address': '198.51.100.2', 'priority': '1', 'mode': 'DR', 'uptime_expires': '0:05:10/0:01:35',
            'interface_name': 'opt1', 'interface_descr': 'Receivers'})
@@ -143,18 +147,19 @@ with tempfile.TemporaryDirectory() as tmp:
 
     result, words = run(mode='refuse-rp')
     check('a table pimctl refuses: empty, its error said, the others read',
-          (result['rps'], result['error'], len(result['neighbors']), len(result['groups']), result['running']),
-          ([], 'pimctl show rp: pimctl: unknown command', 2, 2, True))
+          (result['rps'], result['error'], result['detail'], len(result['neighbors']), len(result['groups']),
+           result['running']), ([], 'refused', 'show rp: pimctl: unknown command', 2, 2, True))
     result, words = run(mode='text')
-    check('an answer that is not JSON: said, not running', (result['error'], result['running']),
-          ('pimctl show neighbor: the answer is not JSON.', False))
+    check('an answer that is not JSON: its code, the question, not running', (result['error'], result['detail'],
+                                                                         result['running']),
+          ('not_json', 'show neighbor', False))
     result, words = run(mode='list')
-    check('an answer that is not an object: said', result['error'], 'pimctl show neighbor: the answer is not a JSON object.')
+    check('an answer that is not an object: its code', (result['error'], result['detail']), ('not_json', 'show neighbor'))
     result = status.status(pimctl=os.path.join(tmp, 'no-such-pimctl'), socket=sock, config=conf, xgs_menu=menu)
-    check('pimctl missing: said', result['error'], 'pimctl is not installed: the package pimd is missing.')
+    check('pimctl missing: its code', (result['error'], result['detail']), ('no_pimctl', ''))
     status.TIMEOUT = 1
     result, words = run(mode='hang')
-    check('pimctl stuck: said, within its timeout', result['error'], 'pimctl did not answer within 1 s.')
+    check('pimctl stuck: its code, within its timeout', result['error'], 'timeout')
 
     # the script as configd runs it: its own paths, which are not there here
     done = subprocess.run([sys.executable, SCRIPT], capture_output=True, text=True, timeout=60)
@@ -162,6 +167,17 @@ with tempfile.TemporaryDirectory() as tmp:
     check('status.py run: exit 0 and one JSON line, off where config.xml cannot be read',
           (done.returncode, len(done.stdout.splitlines()), answer and answer['status'], answer and answer['enabled']),
           (0, 1, 'ok', False))
+
+# The page's sentence for each code status.py gives (index.volt's reasons), and none for a code it never gives:
+# a code without one would show as nothing under "not running".
+page = open(os.path.join(ROOT, 'src', 'opnsense', 'mvc', 'app', 'views', 'OPNsense', 'Pimd', 'index.volt'),
+            encoding='utf-8').read()
+block = page[page.index('const reasons = {'):]
+block = block[:block.index('};')]
+check('every code status.py gives has its sentence on the page, and no other',
+      sorted(re.findall(r"'([a-z_]+)':", block)), sorted(status.CODES))
+check('every sentence of the page is a lang._() string', len(re.findall(r"'[a-z_]+': " + '"' + r"\{\{ lang\._\('", block)),
+      len(status.CODES))
 
 print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)
 sys.exit(1 if failures else 0)

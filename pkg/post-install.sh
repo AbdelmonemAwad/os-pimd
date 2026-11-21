@@ -33,18 +33,22 @@ if [ -x /usr/local/opnsense/scripts/pimd/place-menu.sh ]; then
 fi
 
 # The page's Apply, as install/install.sh does it: pimd stopped, the filter, the files, and pimd started
-# again on an upgrade with the plugin on, so it runs with the new files.
+# again on an upgrade with the plugin on and settings Apply starts it with, so it runs with the new files.
 STATE=
 if [ -f /usr/local/sbin/configctl ]; then
 	/usr/local/sbin/configctl pimd stop > /dev/null 2>&1 || true
 	/usr/local/sbin/configctl filter reload skip_alias > /dev/null 2>&1 || true
 	/usr/local/sbin/configctl template reload OPNsense/Pimd > /dev/null 2>&1 || true
-	if /usr/local/bin/python3 /usr/local/opnsense/scripts/pimd/settings.py enabled 2> /dev/null | grep -q '"runs": true'; then
+	SETTINGS=$(/usr/local/bin/python3 /usr/local/opnsense/scripts/pimd/settings.py enabled 2> /dev/null) || SETTINGS=
+	case ${SETTINGS} in
+	*'"runs": true'*)
 		/usr/local/sbin/configctl pimd start > /dev/null 2>&1 || true
-		STATE=" (running)"
-	else
-		STATE=" (off until it is turned on in Settings)"
-	fi
+		STATE=" (running)" ;;
+	*'"enabled": true'*)
+		STATE=" (stopped: Apply on its page says why)" ;;
+	*)
+		STATE=" (off until it is turned on in Settings)" ;;
+	esac
 fi
 
 case "${WHERE}" in

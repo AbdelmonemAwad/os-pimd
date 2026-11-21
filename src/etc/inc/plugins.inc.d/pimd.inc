@@ -8,9 +8,9 @@
  * runs on.
  *
  * The start at boot is OPNsense's own: the template writes /etc/rc.conf.d/pimd with pimd_enable="YES"
- * while the plugin is on with two interfaces at least, and rc.syshook.d/start/20-freebsd starts every
- * rc script so enabled - the package's /usr/local/etc/rc.d/pimd among them, used as it is (settled point
- * 9). So nothing here starts it.
+ * while the plugin is on with settings pimd can start with (pimd_runs()), and
+ * rc.syshook.d/start/20-freebsd starts every rc script so enabled - the package's
+ * /usr/local/etc/rc.d/pimd among them, used as it is (settled point 9). So nothing here starts it.
  *
  * The rules (settled point 11) are registered at every filter reload - never among the owner's rules in
  * Firewall: Rules, so turning the plugin off or removing it leaves nothing behind there - on each
@@ -79,12 +79,31 @@ function pimd_interfaces()
 }
 
 /*
- * In the Services list and its widget while the plugin is on: started, stopped and restarted through
- * configd, and found running by its process name - the package's rc script writes no pidfile of its own.
+ * Whether pimd can run with these settings, as Apply (Pimd.php's applyProblems()) and the rc.conf.d
+ * template decide it: on, two interfaces at least switched on, and as a candidate the candidate's
+ * interface one of them.
+ */
+function pimd_runs()
+{
+    if (!pimd_enabled()) {
+        return false;
+    }
+    $interfaces = pimd_interfaces();
+    $general = pimd_settings()['general'];
+    $candidate_ok = ($general['rp_mode'] ?? 'static') !== 'candidate' ||
+        in_array((string)($general['rp_interface'] ?? ''), $interfaces, true);
+    return count($interfaces) >= 2 && $candidate_ok;
+}
+
+/*
+ * In the Services list and its widget while pimd can run (pimd_runs()): started, stopped and restarted
+ * through configd, and found running by its process name - the package's rc script writes no pidfile of
+ * its own. Not while it cannot: the switch in /etc/rc.conf.d/pimd is NO then, and a Start offered there
+ * would fail with rc.subr's line and no reason the page could give.
  */
 function pimd_services()
 {
-    if (!pimd_enabled()) {
+    if (!pimd_runs()) {
         return [];
     }
 

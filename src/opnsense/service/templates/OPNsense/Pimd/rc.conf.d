@@ -3,12 +3,16 @@
  # Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
  #
  # pimd's switch for the package's rc script, which rc.syshook.d/start/20-freebsd reads at boot. YES only
- # while the plugin is on with two interfaces at least switched on: pimd does not start with fewer. The
- # file is named, so the package's build-time default location of pimd.conf does not decide which file
- # it reads.
+ # with the settings Apply starts pimd with (Pimd.php's applyProblems()): the plugin on, two interfaces at
+ # least switched on - pimd does not start with fewer - and, as a candidate, the candidate's interface one
+ # of them. Otherwise a boot, the Services page's Start or an update would start the pimd that Apply
+ # refused. The file is named, so the package's build-time default location of pimd.conf does not decide
+ # which file it reads.
  #}
-{% set count = helpers.toList('OPNsense.Pimd.interfaces.interface')|selectattr('enabled', 'equalto', '1')|selectattr('interface')|map(attribute='interface')|unique|list|length %}
-{% if helpers.exists('OPNsense.Pimd.general.enabled') and OPNsense.Pimd.general.enabled == '1' and count >= 2 %}
+{% set chosen = helpers.toList('OPNsense.Pimd.interfaces.interface')|selectattr('enabled', 'equalto', '1')|selectattr('interface')|map(attribute='interface')|unique|list %}
+{% set general = OPNsense.Pimd.general if helpers.exists('OPNsense.Pimd.general') else {} %}
+{% set candidate_ok = general.rp_mode|default('static') != 'candidate' or general.rp_interface|default('') in chosen %}
+{% if general.enabled|default('0') == '1' and chosen|length >= 2 and candidate_ok %}
 pimd_enable="YES"
 pimd_flags="-f /usr/local/etc/pimd.conf"
 {% else %}

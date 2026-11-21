@@ -12,7 +12,8 @@ leaves pimd stopped: the plugin is off by default.
 
     settings.py enabled    {"enabled": ..., "interfaces": ..., "runs": ..., "read": ...}
 
-"runs" is what the rc.conf.d template decides: on, with two interfaces at least switched on.
+"runs" is what the rc.conf.d template decides, and what Apply asks (Pimd.php's applyProblems()): on,
+with two interfaces at least switched on and, as a candidate, the candidate's interface one of them.
 """
 
 import json
@@ -33,7 +34,11 @@ def read(path=CONFIG):
         name = (row.findtext('interface') or '').strip()
         if name and (row.findtext('enabled') or '1').strip() == '1':
             chosen.add(name)
-    return {'enabled': on, 'interfaces': len(chosen), 'runs': on and len(chosen) >= 2, 'read': True}
+    general = root.find('OPNsense/Pimd/general')
+    mode = ((general.findtext('rp_mode') if general is not None else None) or 'static').strip()
+    candidate = ((general.findtext('rp_interface') if general is not None else None) or '').strip()
+    candidate_ok = mode != 'candidate' or candidate in chosen
+    return {'enabled': on, 'interfaces': len(chosen), 'runs': on and len(chosen) >= 2 and candidate_ok, 'read': True}
 
 
 def main(argv):

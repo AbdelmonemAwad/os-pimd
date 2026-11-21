@@ -14,7 +14,8 @@ GNU's cp; BSD's `mktemp -t prefix` takes a prefix, which a stand-in gives GNU's 
 What is checked is what the scripts do: which files are laid down with which modes, where the menu goes,
 that nothing is copied when a file has a syntax error, the package pimd installed by the installer when it
 is not there and marked so - and said when it cannot be - and left alone when it is; the page's Apply done
-in its order - pimd stopped, the filter, the files, and pimd started only while on with two interfaces;
+in its order - pimd stopped, the filter, the files, and pimd started only with settings Apply starts it
+with (two interfaces, and a candidate's interface one of them), said stopped when on with others;
 the removal stopping pimd before anything goes, taking the files the templates wrote, nothing of the
 plugin left, the filter reloaded without the hook, and the package pimd removed only when the installer
 installed it and nothing else needs it; nothing done by the old package's pre-deinstall in an upgrade; and
@@ -48,6 +49,11 @@ ROWS = ('<interfaces><interface><enabled>1</enabled><interface>lan</interface></
 ON = '<opnsense><OPNsense><Pimd><general><enabled>1</enabled></general>%s</Pimd></OPNsense></opnsense>' % ROWS
 ONE = ('<opnsense><OPNsense><Pimd><general><enabled>1</enabled></general><interfaces><interface><enabled>1</enabled>'
        '<interface>lan</interface></interface></interfaces></Pimd></OPNsense></opnsense>')
+# on with two interfaces, as a candidate on a third that is not switched on: what Apply refuses
+ASIDE = ('<opnsense><OPNsense><Pimd><general><enabled>1</enabled><rp_mode>candidate</rp_mode><rp_interface>opt2'
+         '</rp_interface></general>%s</Pimd></OPNsense></opnsense>' % ROWS)
+CANDIDATE = ('<opnsense><OPNsense><Pimd><general><enabled>1</enabled><rp_mode>candidate</rp_mode><rp_interface>opt1'
+             '</rp_interface></general>%s</Pimd></OPNsense></opnsense>' % ROWS)
 OFF = '<opnsense><system/></opnsense>'
 APPLY = ['configctl pimd stop hook=yes', 'configctl filter reload skip_alias hook=yes',
          'configctl template reload OPNsense/Pimd hook=yes']
@@ -263,8 +269,18 @@ with tempfile.TemporaryDirectory() as tmp:
     box.config(ONE)
     box.forget()
     rc, out = box.run('install/install.sh')
-    check('install.sh, on with one interface: not started, said off', (box.called('configctl'), out.strip().splitlines()[-1]),
-          (APPLY, 'PIM Multicast installed: XGS > PIM Multicast (off until it is turned on in Settings)'))
+    check('install.sh, on with one interface: not started, said stopped', (box.called('configctl'), out.strip().splitlines()[-1]),
+          (APPLY, 'PIM Multicast installed: XGS > PIM Multicast (stopped: Apply on its page says why)'))
+    box.config(ASIDE)
+    box.forget()
+    rc, out = box.run('install/install.sh')
+    check('install.sh, a candidate whose interface is not switched on: not started, as Apply refuses it',
+          (box.called('configctl'), out.strip().splitlines()[-1]),
+          (APPLY, 'PIM Multicast installed: XGS > PIM Multicast (stopped: Apply on its page says why)'))
+    box.config(CANDIDATE)
+    box.forget()
+    rc, out = box.run('install/install.sh')
+    check('install.sh, a candidate on one of the interfaces switched on: started', box.called('configctl'), APPLY + START)
     os.remove(box.fake + XGS)
 
     # uninstall.sh: pimd stopped first, the templates' files, the plugin's, the package as the installer's

@@ -51,7 +51,9 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   OPNsense's Services list and its widget, and at the head of the page. Apply is OPNsense's reconfigure:
   pimd stopped, the filter reloaded, `/usr/local/etc/pimd.conf` and `/etc/rc.conf.d/pimd` written from
   the templates, pimd started again while it is on. The switch in `/etc/rc.conf.d/pimd` is what OPNsense
-  starts it by at boot; it says YES only while the plugin is on with two interfaces switched on;
+  starts it by at boot; it says YES only with the settings Apply starts pimd with - on, two interfaces
+  switched on and, as a candidate, the candidate's interface one of them - and pimd is in the Services
+  list only then, so no Start is offered there that could not work;
 - **PIM and IGMP through the firewall** - rules the plugin registers on each chosen interface - never
   among the owner's in Firewall: Rules: PIM to 224.0.0.13 (the neighbours' hellos, joins and prunes), PIM
   to the firewall itself (a register to it as rendezvous point, a candidate's message to it as bootstrap
@@ -60,8 +62,8 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   through the firewall does, and leaves on the receivers' interfaces by OPNsense's default outbound rule;
 - **the Status tab** - from `pimctl -j`: the PIM neighbours, the multicast routes, the rendezvous points
   pimd knows, the groups joined on each interface and pimd's own interfaces, each by OPNsense's
-  description beside its device name; and four cards above the tabs: pimd running or not, its
-  neighbours, its routes, the rendezvous point.
+  description beside its device name; and four cards above the tabs: pimd running or not - and when it
+  cannot be read, why, in the page's own words - its neighbours, its routes, the rendezvous point.
 
 ## What it does not do
 
@@ -82,7 +84,9 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   the module `ip_mroute` and the package on 26.7.9 (L0), the stream between two networks with pimd
   (L2), the fast path and a group address on both appliances (L3), the firewall with the plugin's rules
   alone - and whether IGMP needs IP options allowed on 15.1 (L4) - a PIM neighbour (L5), and whether a
-  SIGHUP takes a changed pimd.conf (L6): until it does, Apply restarts pimd.
+  SIGHUP takes a changed pimd.conf (L6): until it does, Apply restarts pimd. And what Apply refuses stays
+  refused: with a candidate on an interface that is not switched on, pimd not started by a reboot or an
+  update and not offered in Services; with pimd stopped, the first card's reason in both languages.
 - **the fast path** - whether os-xgs-npu's fast path leaves a routed multicast stream to the host is not
   measured yet (L3): the page says so where os-xgs-npu is installed. If it does not, the fix is
   os-xgs-npu's, and until then its `flow_exclude` with 224.0.0.0/4 keeps group traffic with the host.
@@ -93,20 +97,23 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 On 2026-11-22, from this branch, away from an appliance - the checks, run under Python 3.14, PHP 8.5 and
 node:
 
-- **the templates** - `tools/test-template.py`, 17 checks, Jinja2 as configd renders it with a stand-in of
+- **the templates** - `tools/test-template.py`, 20 checks, Jinja2 as configd renders it with a stand-in of
   OPNsense's template helpers: `+TARGETS`, off writing nothing but the header and NO, `no phyint` first,
   one phyint line for each interface switched on by its device - a VLAN among them - with its TTL
   threshold, the fixed address with and without its groups, the candidate with and without its group
-  prefix, the switch YES with two interfaces and NO with one, with one twice, or with one switched off;
-- **the Status tab's script** - `tools/test-status.py`, 18 checks, with a stand-in `pimctl` answering as
+  prefix, the switch YES with two interfaces and NO with one, with one twice, or with one switched off,
+  YES for a candidate on one of them and NO for one whose interface is not switched on or not given;
+- **the Status tab's script** - `tools/test-status.py`, 20 checks, with a stand-in `pimctl` answering as
   pimd 3.4.0's `-j` does: the five tables, their columns alone, nulls, the interfaces named from a
   `config.xml`, a table refused, an answer that is not JSON or not an object, `pimctl` missing or stuck,
-  pimd's socket missing, the script run as configd runs it;
-- **the firewall hook** - `tools/test-firewall-hook.py`, 19 checks, os-quota's harness: the rules through
+  pimd's socket missing, each failure by its code with pimctl's own words beside it, every code one the
+  page has its own sentence for, the script run as configd runs it;
+- **the firewall hook** - `tools/test-firewall-hook.py`, 23 checks, os-quota's harness: the rules through
   each OPNsense's own method names (26.7, 26.7.3 to 26.7.8, 27.1), passes for PIM and IGMP on each chosen
   interface alone, IP options on IGMP only, nothing while off or with fewer than two interfaces, a name
   that is not an interface's left out, a refusing object not stopping the reload, the service in
-  OPNsense's list while on;
+  OPNsense's list while pimd can run and not with one interface or a candidate's interface not switched
+  on;
 - **the model** - `tools/test-model.php`, 38 checks: the rendezvous point's address and groups taken and
   refused, what a Save asks for on and off, what Apply refuses, and the model's XML in step with the
   templates;
@@ -114,15 +121,15 @@ node:
   it, refused with its reasons and pimd left stopped, the Status tab's answer;
 - **the page's script** - `tools/test-page.py`, 12 checks: parsed by node, its markup, its tables and its
   API calls in step;
-- **the installation** - `tools/test-install.py`, 33 checks, the installer, the removal, the package's
+- **the installation** - `tools/test-install.py`, 35 checks, the installer, the removal, the package's
   scripts and `place-menu.sh` in a temporary root: every file laid down with its mode and taken away, the
   menu at XGS 69 or under Services, nothing copied with a syntax error, the package `pimd` installed when
   missing and removed only when the installer installed it and nothing else needs it, the Apply in its
-  order, pimd stopped before anything goes, nothing done by the old package in an upgrade, and every
+  order, pimd not started with one interface or a candidate's interface not switched on, pimd stopped before anything goes, nothing done by the old package in an upgrade, and every
   configd action asked for in the plugin's actions file;
 - **the self-update** - `tools/test-self-update.py`, 45 checks, as os-blocklists has it;
-- **the strings** - `tools/check-strings.py`: each of the 84 strings the GUI shows is in `source.json`;
-  32 have their Arabic in opnsense-arabic already, the other 52 wait for it there;
+- **the strings** - `tools/check-strings.py`: each of the 90 strings the GUI shows is in `source.json`;
+  32 have their Arabic in opnsense-arabic already, the other 58 wait for it there;
 - **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
   `py_compile` and pyflakes, `sh -n`, XML and JSON, nothing private, no Arabic in the code, the copyright
   line; and, by hand, the page kit (kit).
@@ -164,7 +171,7 @@ forward, by the `install/install.sh` it carries. No cron entry runs it.
 
 ## Where it fits
 
-It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on Sophos XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates**, its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue. It installs the same on a plain OPNsense, where pf alone carries the traffic. For one network's hosts to receive a stream from another without PIM routers, OPNsense's own IGMP Proxy is the simpler way.
+It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates**, its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue. It installs the same on a plain OPNsense, where pf alone carries the traffic. For one network's hosts to receive a stream from another without PIM routers, OPNsense's own IGMP Proxy is the simpler way.
 
 ## Licence
 

@@ -11,8 +11,9 @@ firewall itself, and IGMP to 224.0.0.0/4 with IP options allowed - the PIM rules
 twice once; a single row kept as one element read; nothing while off, with fewer than two interfaces
 switched on, with no settings at all; a name that is not an interface's left out; an object that refuses a
 rule leaves the hook returning, not stopping the reload (os-xgs-npu issue 969); the hook calls by name
-only methods every one of them has; and the service in OPNsense's list while on - started, stopped and
-restarted by configd's pimd actions, found by its process name - and not while off.
+only methods every one of them has; and the service in OPNsense's list while pimd can run - started,
+stopped and restarted by configd's pimd actions, found by its process name - and not while off, with
+fewer than two interfaces, or as a candidate on an interface that is not switched on.
 
 A refused rule is logged with syslog() as the hook does at run time, so a run of this leaves a "pimd: ..."
 line in the system log of the machine it runs on.
@@ -64,9 +65,9 @@ def check(name, got, want):
     print('%s %s%s' % ('ok  ' if ok else 'FAIL', name, '' if ok else ' - got %r, want %r' % (got, want)))
 
 
-def config(enabled='1', rows=(('1', 'lan'), ('1', 'opt1'))):
+def config(enabled='1', rows=(('1', 'lan'), ('1', 'opt1')), **general):
     items = [{'enabled': e, 'interface': i, 'ttl_threshold': '1'} for e, i in rows]
-    return {'OPNsense': {'Pimd': {'general': {'enabled': enabled},
+    return {'OPNsense': {'Pimd': {'general': dict({'enabled': enabled}, **general),
                                   'interfaces': {'interface': items[0] if len(items) == 1 else items}}}}
 
 
@@ -130,6 +131,15 @@ check('on: the service in OPNsense\'s list, run by configd\'s pimd actions, foun
       [{'description': 'PIM multicast routing (pimd)', 'configd': {'restart': ['pimd restart'], 'start': ['pimd start'],
                                                                    'stop': ['pimd stop']}, 'name': 'pimd'}])
 check('off: not in the list', hook(conf=config(enabled='0'))['services'], [])
+check('one interface switched on: not in the list - its Start could not work',
+      hook(conf=config(rows=(('1', 'lan'),)))['services'], [])
+check('a candidate on one of the interfaces switched on: in the list',
+      len(hook(conf=config(rp_mode='candidate', rp_interface='opt1'))['services']), 1)
+check('a candidate whose interface is not switched on: not in the list, as Apply refuses it',
+      hook(conf=config(rows=(('1', 'lan'), ('1', 'opt1'), ('0', 'opt2')), rp_mode='candidate',
+                       rp_interface='opt2'))['services'], [])
+check('a fixed rendezvous point: in the list whatever the candidate interface says',
+      len(hook(conf=config(rp_mode='static', rp_interface='opt9'))['services']), 1)
 
 # the hook calls by name only what every release has
 text = open(HOOK, encoding='utf-8').read()

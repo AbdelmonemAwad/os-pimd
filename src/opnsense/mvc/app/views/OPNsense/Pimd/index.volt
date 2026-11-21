@@ -98,20 +98,40 @@
             });
         }
 
+        /* Why a reading failed, from status.py's code (its docstring), in the page's own words; what pimctl
+           or Python said beside it, as their own output. A sentence the API itself gave - already
+           translated - is shown as it is. */
+        const reasons = {
+            'no_socket': "{{ lang._('pimd is not running: its socket is not there.') }}",
+            'no_pimctl': "{{ lang._('pimctl is not installed: the package pimd is missing.') }}",
+            'timeout': "{{ lang._('pimctl did not answer in time.') }}",
+            'not_json': "{{ lang._('pimctl gave an answer that could not be read.') }}",
+            'refused': "{{ lang._('pimctl refused a question.') }}",
+            'failed': "{{ lang._('pimctl could not be run, or the status script failed.') }}"
+        };
+
+        function why(data) {
+            if (!data || !data.error) {
+                return '';
+            }
+            const said = reasons.hasOwnProperty(data.error) ? plain(reasons[data.error]) : data.error;
+            return data.detail ? said + ' (' + data.detail + ')' : said;
+        }
+
         /* Four cards: pimd running or not, its PIM neighbours, its multicast routes, and the rendezvous point
            it uses - from its own table, the settings' while it has none yet. */
         function draw(data, settings) {
             const $cards = $('#pm-cards').empty();
             if (!data || data.status !== 'ok') {
                 $cards.append(card('bad', 'fa-share-alt', "{{ lang._('PIM Multicast') }}", "{{ lang._('Status could not be read.') }}",
-                    data && data.error ? data.error : ''));
+                    why(data)));
                 return;
             }
             const on = !!data.enabled;
             $cards.append(card(!on ? '' : (data.running ? 'ok' : 'bad'), 'fa-power-off', "{{ lang._('pimd') }}",
                 !on ? "{{ lang._('off') }}" : (data.running ? "{{ lang._('running') }}" : "{{ lang._('not running') }}"),
                 !on ? "{{ lang._('nothing is routed') }}" : (data.running ? data.interfaces.length + ' ' +
-                    "{{ lang._('interfaces') }}" : (data.error || ''))));
+                    "{{ lang._('interfaces') }}" : why(data))));
             $cards.append(card(on && data.running ? (data.neighbors.length ? 'ok' : '') : '', 'fa-exchange',
                 "{{ lang._('Neighbours') }}", on ? String(data.neighbors.length) : '-', "{{ lang._('PIM routers next to this one') }}"));
             $cards.append(card('', 'fa-random', "{{ lang._('Routes') }}", on ? String(data.routes.length) : '-',

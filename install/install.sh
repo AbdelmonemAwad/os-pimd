@@ -64,17 +64,22 @@ rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cac
     /tmp/opnsense_menu_cache.xml /tmp/opnsense_acl_cache.json
 
 # What the page's Apply does: pimd stopped, the filter reloaded so the plugin's PIM and IGMP rules follow
-# the settings, pimd.conf and /etc/rc.conf.d/pimd written, then pimd started while it is on with two
-# interfaces - so an update runs the new files - and left stopped otherwise.
+# the settings, pimd.conf and /etc/rc.conf.d/pimd written, then pimd started while it is on with settings
+# Apply starts it with (settings.py's "runs") - so an update runs the new files - and left stopped
+# otherwise: off, or on with settings Apply refuses, which its page says the reasons for.
 configctl pimd stop > /dev/null 2>&1 || true
 configctl filter reload skip_alias > /dev/null 2>&1 || true
 configctl template reload OPNsense/Pimd > /dev/null 2>&1 || true
-if python3 /usr/local/opnsense/scripts/pimd/settings.py enabled 2> /dev/null | grep -q '"runs": true'; then
+SETTINGS=$(python3 /usr/local/opnsense/scripts/pimd/settings.py enabled 2> /dev/null) || SETTINGS=
+case ${SETTINGS} in
+*'"runs": true'*)
     configctl pimd start > /dev/null 2>&1 || true
-    STATE="running"
-else
-    STATE="off until it is turned on in Settings"
-fi
+    STATE="running" ;;
+*'"enabled": true'*)
+    STATE="stopped: Apply on its page says why" ;;
+*)
+    STATE="off until it is turned on in Settings" ;;
+esac
 
 # What this install is, for the self-update: the commit, from a git checkout, or from the
 # .source-commit stamp that an xgs-image-builder image or the self-update leaves in the tree.

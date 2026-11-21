@@ -11,7 +11,8 @@ phyint line for each interface switched on, by its device name, with its TTL thr
 switched off - then the rendezvous point: a fixed address with or without its groups, or this firewall
 as candidate bootstrap router and rendezvous point on one interface, with or without its group prefix;
 the rc.conf.d switch YES with the file named, and NO with fewer than two interfaces switched on, one
-interface twice counting once; a single row kept by config.xml as one element read as a list of one.
+interface twice counting once, or a candidate whose interface is not one of those switched on - the
+settings Apply refuses; a single row kept by config.xml as one element read as a list of one.
 
     python3 tools/test-template.py"""
 import os
@@ -147,6 +148,13 @@ check('one row kept as one element: read as a list of one', lines(render('pimd.c
 check('one interface twice: counted once, NO', lines(render('rc.conf.d', config(ON, [('1', 'lan', '1'), ('1', 'lan', '2')]))),
       ['pimd_enable="NO"'])
 check('two rows, one switched off: NO', lines(render('rc.conf.d', config(ON, [('1', 'lan', '1'), ('0', 'opt1', '1')]))),
+      ['pimd_enable="NO"'])
+check('a candidate on one of the interfaces switched on: YES', lines(render('rc.conf.d', config(candidate, TWO)))[0],
+      'pimd_enable="YES"')
+check('a candidate whose interface is not switched on: NO, as Apply refuses it',
+      lines(render('rc.conf.d', config(dict(candidate, rp_interface='opt2'), TWO + [('0', 'opt2', '1')]))),
+      ['pimd_enable="NO"'])
+check('a candidate with no interface: NO', lines(render('rc.conf.d', config(dict(candidate, rp_interface=''), TWO))),
       ['pimd_enable="NO"'])
 
 print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)

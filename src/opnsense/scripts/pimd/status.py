@@ -20,6 +20,17 @@ interface's OPNsense name and description beside its device name, from config.xm
 not answer is empty, and why is said once. Prints one JSON object and exits 0 whatever happens: the page
 asks it through configd, and a failure here must reach the page as a sentence, not as nothing.
 
+Why is said as a code, which the page turns into a sentence of its own through lang._() - a sentence
+written here would reach an Arabic page in English - with what pimctl or Python said beside it as the
+detail, untranslated as any program's own output is:
+
+    no_socket    pimd is on but its socket is not there: pimd is not running; no detail
+    no_pimctl    pimctl is not there: the package pimd is missing
+    timeout      pimctl did not answer within TIMEOUT seconds
+    not_json     pimctl's answer is not a JSON object
+    refused      pimctl answered with an error; the detail is the first line it wrote
+    failed       pimctl could not be run, or this script failed; the detail says how
+
     status.py
 """
 
@@ -34,6 +45,8 @@ SOCKET = '/var/run/pimd.sock'
 CONFIG = '/conf/config.xml'
 XGS_MENU = '/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml'
 TIMEOUT = 5
+# why a reading failed, as the page's reasons in index.volt name it (the docstring above)
+CODES = ('no_socket', 'no_pimctl', 'timeout', 'not_json', 'refused', 'failed')
 
 # (the page's name, pimctl's words, the array in its answer, the columns kept)
 TABLES = (
@@ -72,25 +85,25 @@ def text(value):
 
 
 def ask(words, pimctl=PIMCTL):
-    """pimctl's answer as a dict, or (None, why)."""
+    """pimctl's answer as (dict, None, ''), or (None, code, detail)."""
     try:
         done = subprocess.run([pimctl, '-j'] + words, capture_output=True, text=True, timeout=TIMEOUT)
     except FileNotFoundError:
-        return None, 'pimctl is not installed: the package pimd is missing.'
+        return None, 'no_pimctl', ''
     except subprocess.TimeoutExpired:
-        return None, 'pimctl did not answer within %d s.' % TIMEOUT
+        return None, 'timeout', ''
     except OSError as exc:
-        return None, 'pimctl could not be run: %s' % exc
+        return None, 'failed', str(exc)
     if done.returncode != 0:
         why = (done.stderr or done.stdout).strip().splitlines()
-        return None, 'pimctl %s: %s' % (' '.join(words), why[0] if why else 'exit %d' % done.returncode)
+        return None, 'refused', '%s: %s' % (' '.join(words), why[0] if why else 'exit %d' % done.returncode)
     try:
         answer = json.loads(done.stdout)
     except ValueError:
-        return None, 'pimctl %s: the answer is not JSON.' % ' '.join(words)
+        return None, 'not_json', ' '.join(words)
     if not isinstance(answer, dict):
-        return None, 'pimctl %s: the answer is not a JSON object.' % ' '.join(words)
-    return answer, None
+        return None, 'not_json', ' '.join(words)
+    return answer, None, ''
 
 
 def rows(answer, key, columns, names):
@@ -111,16 +124,18 @@ def rows(answer, key, columns, names):
 def status(pimctl=PIMCTL, socket=SOCKET, config=CONFIG, xgs_menu=XGS_MENU):
     on, names = settings(config)
     result = {'status': 'ok', 'enabled': on, 'project': os.path.exists(xgs_menu), 'running': False,
-              'error': None, 'summary': {}}
+              'error': None, 'detail': '', 'summary': {}}
     for name, _, _, _ in TABLES:
         result[name] = []
     if not os.path.exists(socket):
-        result['error'] = 'pimd is not running: its socket %s is not there.' % socket if on else None
+        if on:
+            result['error'] = 'no_socket'
         return result
     for name, words, key, columns in TABLES:
-        answer, why = ask(words, pimctl)
+        answer, code, detail = ask(words, pimctl)
         if answer is None:
-            result['error'] = result['error'] or why
+            if result['error'] is None:
+                result['error'], result['detail'] = code, detail
             continue
         result['running'] = True
         result[name] = rows(answer, key, columns, names)
@@ -135,7 +150,7 @@ def main():
     try:
         result = status()
     except Exception as exc:                                           # noqa: BLE001 - said, never raised
-        result = {'status': 'failed', 'error': 'status.py: %s' % exc}
+        result = {'status': 'failed', 'error': 'failed', 'detail': 'status.py: %s' % exc}
     print(json.dumps(result))
     return 0
 
