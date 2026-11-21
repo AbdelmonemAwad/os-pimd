@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+"""The hook in src/etc/inc/plugins.inc.d/pimd.inc - its rules and its service - with PHP and no
+OPNsense, os-quota's harness: the rule-registering object of every OPNsense it runs on (26.7 to 26.7.2,
+26.7.3 to 26.7.8 and 27.1 name their methods differently, and registerFilterRule() is in all of them).
+
+What is checked: while on with two interfaces at least, for each interface switched on and nothing else,
+three rules, all passes, priority 1, quick, inbound, IPv4, keeping state: PIM to 224.0.0.13, PIM to the
+firewall itself, and IGMP to 224.0.0.0/4 with IP options allowed - the PIM rules without; an interface
+twice once; a single row kept as one element read; nothing while off, with fewer than two interfaces
+switched on, with no settings at all; a name that is not an interface's left out; an object that refuses a
+rule leaves the hook returning, not stopping the reload (os-xgs-npu issue 969); the hook calls by name
+only methods every one of them has; and the service in OPNsense's list while on - started, stopped and
+restarted by configd's pimd actions, found by its process name - and not while off.
+
+A refused rule is logged with syslog() as the hook does at run time, so a run of this leaves a "pimd: ..."
+line in the system log of the machine it runs on.
+
+    python3 tools/test-firewall-hook.py"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HOOK = os.path.join(ROOT, 'src', 'etc', 'inc', 'plugins.inc.d', 'pimd.inc')
+
+# What OPNsense\Firewall\Plugin offers for registering rules, by release (os-xgs-npu's reading of
+# opnsense/core's Plugin.php at the tags 26.7, 26.7.3 and 26.7.8; 27.1 is 26.7.8 without the methods its
+# source marks "backwards glue to be removed in 27.1").
+CORE_26_7 = ['registerAnchor', 'registerFilterRule', 'registerForwardRule', 'registerDNatRule',
+             'registerSNatRule', 'registerNptRule', 'registerTable']
+CORE_26_7_3 = CORE_26_7 + ['registerDestinationNatRule', 'registerStaticNatRule', 'registerSourceNatRule']
+CORE_27_1 = [m for m in CORE_26_7_3 if m not in ('registerForwardRule', 'registerDNatRule', 'registerSNatRule')]
+
+HARNESS = r'''
+$c = json_decode($argv[2], true);
+$config = $c['config'];
+if (!function_exists('gettext')) { function gettext($t) { return $t; } }
+$body = '';
+foreach ($c['methods'] as $m) {
+    $body .= "public function $m(...\$a) { " . ($c['refuse'] === $m ? "throw new RuntimeException('refused'); " : '')
+        . "\$this->calls[] = ['$m', \$a]; }\n";
+}
+eval("class FakePlugin { public \$calls = [];\n$body}");
+include $argv[1];
+$fw = new FakePlugin();
+$out = pimd_firewall($fw);
+echo json_encode(['same' => $out === $fw, 'calls' => $fw->calls, 'services' => pimd_services()]);
+'''
+
+failures = 0
+checks = 0
+
+
+def check(name, got, want):
+    global failures, checks
+    checks += 1
+    ok = got == want
+    failures += 0 if ok else 1
+    print('%s %s%s' % ('ok  ' if ok else 'FAIL', name, '' if ok else ' - got %r, want %r' % (got, want)))
+
+
+def config(enabled='1', rows=(('1', 'lan'), ('1', 'opt1'))):
+    items = [{'enabled': e, 'interface': i, 'ttl_threshold': '1'} for e, i in rows]
+    return {'OPNsense': {'Pimd': {'general': {'enabled': enabled},
+                                  'interfaces': {'interface': items[0] if len(items) == 1 else items}}}}
+
+
+def hook(methods=CORE_26_7_3, conf=None, refuse=None):
+    case = json.dumps({'methods': methods, 'config': conf if conf is not None else config(), 'refuse': refuse})
+    out = subprocess.run(['php', '-r', HARNESS, '--', HOOK, case], capture_output=True, text=True)
+    if out.returncode != 0 or not out.stdout.startswith('{'):
+        return 'php failed: ' + (out.stderr or out.stdout).strip()[:300]
+    return json.loads(out.stdout)
+
+
+def rules(result):
+    """[(priority, interface, protocol, to, allowopts)] of what was registered."""
+    if not isinstance(result, dict):
+        return result
+    return [(c[1][0], c[1][1]['interface'], c[1][1]['protocol'], c[1][1]['to'], c[1][1]['allowopts']) for c in result['calls']]
+
+
+if shutil.which('php') is None:
+    print('FAIL php is not installed, so the firewall hook cannot be checked')
+    sys.exit(1)
+
+
+def want(interfaces):
+    out = []
+    for i in interfaces:
+        out += [(1, i, 'pim', '224.0.0.13', False), (1, i, 'pim', '(self)', False), (1, i, 'igmp', '224.0.0.0/4', True)]
+    return out
+
+
+for label, methods in (('26.7', CORE_26_7), ('26.7.3 to 26.7.8', CORE_26_7_3), ('27.1', CORE_27_1)):
+    result = hook(methods)
+    check('%s: PIM to 224.0.0.13 and to the firewall, IGMP to the groups with options, on each interface' % label,
+          rules(result), want(['lan', 'opt1']))
+
+result = hook()
+first = result['calls'][0][1][1]
+check('every rule a quick inbound IPv4 pass keeping state, by registerFilterRule, described',
+      sorted({(c[0], c[1][1]['type'], c[1][1]['direction'], c[1][1]['quick'], c[1][1]['ipprotocol'], c[1][1]['statetype'],
+               c[1][1]['descr'].startswith('PIM Multicast: ')) for c in result['calls']}),
+      [('registerFilterRule', 'pass', 'in', True, 'inet', 'keep', True)])
+check('the hook returns the object it was given', result['same'], True)
+check('the rule names no source and no port: PIM and IGMP from any neighbour or host',
+      [k for k in first if k in ('from', 'from_port', 'to_port', 'source_net')], [])
+check('three interfaces, one switched off: its rules left out',
+      rules(hook(conf=config(rows=(('1', 'lan'), ('0', 'opt1'), ('1', 'opt2'))))), want(['lan', 'opt2']))
+check('an interface twice: its rules once',
+      rules(hook(conf=config(rows=(('1', 'lan'), ('1', 'opt1'), ('1', 'lan'))))), want(['lan', 'opt1']))
+check('a name that is not an interface\'s left out',
+      rules(hook(conf=config(rows=(('1', 'lan'), ('1', 'opt1'), ('1', 'opt1; pass all'))))), want(['lan', 'opt1']))
+check('off: nothing', rules(hook(conf=config(enabled='0'))), [])
+check('one interface switched on: nothing - pimd does not start with fewer than two',
+      rules(hook(conf=config(rows=(('1', 'lan'),)))), [])
+check('two rows, one switched off: nothing', rules(hook(conf=config(rows=(('1', 'lan'), ('0', 'opt1'))))), [])
+check('no settings at all: nothing', rules(hook(conf={})), [])
+result = hook(refuse='registerFilterRule')
+check('an object that refuses a rule: the hook returns, the reload goes on',
+      (isinstance(result, dict) and result['same'], isinstance(result, dict) and result['calls']), (True, []))
+
+check('on: the service in OPNsense\'s list, run by configd\'s pimd actions, found by its name', hook()['services'],
+      [{'description': 'PIM multicast routing (pimd)', 'configd': {'restart': ['pimd restart'], 'start': ['pimd start'],
+                                                                   'stop': ['pimd stop']}, 'name': 'pimd'}])
+check('off: not in the list', hook(conf=config(enabled='0'))['services'], [])
+
+# the hook calls by name only what every release has
+text = open(HOOK, encoding='utf-8').read()
+called = set(re.findall(r'\$fw->(\w+)\(', text))
+check('the hook calls only methods every release has', sorted(called - set(CORE_27_1) - set(CORE_26_7)), [])
+check('...and registerFilterRule alone', sorted(called), ['registerFilterRule'])
+
+# every configd action the service names is in the plugin's actions file
+with open(os.path.join(ROOT, 'src/opnsense/service/conf/actions.d/actions_pimd.conf'), encoding='utf-8') as handle:
+    actions = set(re.findall(r'^\[([\w.-]+)\]$', handle.read(), re.M))
+check('the service\'s configd actions are in actions_pimd.conf', sorted({'start', 'stop', 'restart'} - actions), [])
+
+print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)
+sys.exit(1 if failures else 0)

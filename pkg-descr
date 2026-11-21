@@ -1,0 +1,18 @@
+PIM Multicast routes IPv4 multicast between the firewall's networks with
+pimd, the PIM-SM router from FreeBSD's ports, which OPNsense's package
+repository carries. One page chooses the interfaces pimd runs on, each
+with its TTL threshold, and the rendezvous point - a fixed address, or
+the firewall itself as a candidate. The page writes pimd.conf from a
+template, starts and stops pimd through configd as one of the
+firewall's services, and shows its PIM neighbours, its multicast
+routes, the rendezvous points it knows and the groups its networks
+joined. The plugin passes PIM and IGMP on the chosen interfaces with
+rules of its own; the stream itself takes the owner's rules. Off by
+default.
+
+Plugin Changelog
+================
+
+1.0.0
+
+* Initial release

@@ -1,0 +1,86 @@
+<!--
+    SPDX-License-Identifier: BSD-2-Clause
+    Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+-->
+<model>
+    <mount>//OPNsense/Pimd</mount>
+    <version>1.0.0</version>
+    <description>PIM Multicast</description>
+    <items>
+        <!--
+            The templates in service/templates/OPNsense/Pimd, scripts/pimd/settings.py and
+            plugins.inc.d/pimd.inc read these straight out of config.xml by element name, so the names
+            are not free.
+        -->
+        <general>
+            <!-- Off by default: pimd routes multicast between networks, which changes what crosses the
+                 firewall, so nothing runs until it is turned on. -->
+            <enabled type="BooleanField">
+                <Required>Y</Required>
+                <Default>0</Default>
+            </enabled>
+            <!-- The rendezvous point (settled point 7): a fixed address (rp-address), or this firewall
+                 offering itself through the bootstrap router election (bsr-candidate and rp-candidate).
+                 AutoRP is left out: an old protocol of one router maker's. -->
+            <rp_mode type="OptionField">
+                <Required>Y</Required>
+                <Default>static</Default>
+                <OptionValues>
+                    <static>A fixed address</static>
+                    <candidate>This firewall, as a candidate</candidate>
+                </OptionValues>
+            </rp_mode>
+            <!-- Pimd.php refuses a multicast or unspecified address, and asks for one in fixed mode. -->
+            <rp_address type="NetworkField">
+                <Required>N</Required>
+                <NetMaskAllowed>N</NetMaskAllowed>
+                <AddressFamily>ipv4</AddressFamily>
+                <ValidationMessage>An IPv4 address.</ValidationMessage>
+            </rp_address>
+            <!-- Empty: every group, 224.0.0.0/4, as pimd takes it. Pimd.php keeps it inside 224.0.0.0/4. -->
+            <rp_group type="NetworkField">
+                <Required>N</Required>
+                <NetMaskRequired>Y</NetMaskRequired>
+                <AddressFamily>ipv4</AddressFamily>
+                <ValidationMessage>A group range with its length, such as 239.0.0.0/8.</ValidationMessage>
+            </rp_group>
+            <!-- The interface whose address the firewall announces as candidate; Apply checks that it is
+                 one of the interfaces switched on in the Interfaces tab. -->
+            <rp_interface type="InterfaceField">
+                <Required>N</Required>
+                <BlankDesc>None</BlankDesc>
+            </rp_interface>
+        </general>
+        <!-- The interfaces pimd runs on (settled point 6): only these, as the template starts with
+             "no phyint", so os-xgs-npu's internal interfaces, never assigned, are never among them. -->
+        <interfaces>
+            <interface type="ArrayField">
+                <enabled type="BooleanField">
+                    <Required>Y</Required>
+                    <Default>1</Default>
+                </enabled>
+                <interface type="InterfaceField">
+                    <Required>Y</Required>
+                    <Constraints>
+                        <check001>
+                            <ValidationMessage>This interface is in the list already.</ValidationMessage>
+                            <type>UniqueConstraint</type>
+                        </check001>
+                    </Constraints>
+                </interface>
+                <!-- pimd's ttl-threshold: a packet leaves this interface only with a TTL above it.
+                     1 is pimd's own default (settled point 8). -->
+                <ttl_threshold type="IntegerField">
+                    <Required>Y</Required>
+                    <Default>1</Default>
+                    <MinimumValue>1</MinimumValue>
+                    <MaximumValue>255</MaximumValue>
+                    <ValidationMessage>A TTL from 1 to 255.</ValidationMessage>
+                </ttl_threshold>
+                <description type="DescriptionField">
+                    <Required>N</Required>
+                </description>
+            </interface>
+        </interfaces>
+    </items>
+</model>

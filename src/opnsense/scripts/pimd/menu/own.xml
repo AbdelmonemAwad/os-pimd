@@ -1,0 +1,15 @@
+<!--
+    SPDX-License-Identifier: BSD-2-Clause
+    Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+-->
+<menu>
+    <!--
+        Where os-xgs-npu is not installed: under Services, beside OPNsense's own IGMP Proxy, the other
+        way multicast crosses the firewall (settled point 12). Routing is os-frr's section, and is not
+        there without it. No order is given. place-menu.sh copies this file, or xgs.xml, to the model's
+        Menu/Menu.xml.
+    -->
+    <Services>
+        <Pimd VisibleName="PIM Multicast" cssClass="fa fa-share-alt fa-fw" url="/ui/pimd"/>
+    </Services>
+</menu>

@@ -1,0 +1,2 @@
+pimd.conf:/usr/local/etc/pimd.conf
+rc.conf.d:/etc/rc.conf.d/pimd

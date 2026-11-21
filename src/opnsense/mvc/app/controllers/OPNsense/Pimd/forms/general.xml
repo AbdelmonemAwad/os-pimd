@@ -1,0 +1,36 @@
+<!--
+    SPDX-License-Identifier: BSD-2-Clause
+    Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+-->
+<form>
+    <field>
+        <id>pimd.general.enabled</id>
+        <label>Enable</label>
+        <type>checkbox</type>
+        <help>Run pimd, which routes IPv4 multicast between the interfaces of the Interfaces tab by PIM-SM. Off by default. On, it needs two interfaces at least, and a pass rule of yours for the stream on its source's interface; PIM and IGMP on the chosen interfaces are passed by the plugin's own rules.</help>
+    </field>
+    <field>
+        <id>pimd.general.rp_mode</id>
+        <label>Rendezvous point</label>
+        <type>dropdown</type>
+        <help>Where the routers of the networks meet the sources of a group. A fixed address: every PIM router of the networks is given the same one. This firewall, as a candidate: it offers itself through the bootstrap router election, and the routers learn the winner by PIM.</help>
+    </field>
+    <field>
+        <id>pimd.general.rp_address</id>
+        <label>Rendezvous point address</label>
+        <type>text</type>
+        <help>Rendezvous point for a fixed address: one of this firewall's own addresses, or another router's.</help>
+    </field>
+    <field>
+        <id>pimd.general.rp_interface</id>
+        <label>Candidate interface</label>
+        <type>dropdown</type>
+        <help>As a candidate: the interface whose address this firewall announces, one of those switched on in the Interfaces tab.</help>
+    </field>
+    <field>
+        <id>pimd.general.rp_group</id>
+        <label>Groups</label>
+        <type>text</type>
+        <help>Groups the rendezvous point serves, such as 239.0.0.0/8. Empty: every group, 224.0.0.0/4. The source-specific range 232.0.0.0/8 needs no rendezvous point.</help>
+    </field>
+</form>
