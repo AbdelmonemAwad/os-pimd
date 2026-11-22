@@ -132,9 +132,10 @@ check('on, a VLAN interface by its device name', lines(render('pimd.conf', confi
 candidate = dict(ON, rp_mode='candidate', rp_address='', rp_interface='opt1')
 check('on, a candidate: bsr-candidate and rp-candidate on its interface\'s device',
       lines(render('pimd.conf', config(candidate, TWO)))[3:], ['bsr-candidate igb2', 'rp-candidate igb2'])
-check('on, a candidate with its group prefix',
+check('on, a candidate with its group prefix, on a line of its own: pimd 3.4.0 takes one after the interface on the '
+      'rp-candidate line as the address',
       lines(render('pimd.conf', config(dict(candidate, rp_group='239.1.0.0/16'), TWO)))[3:],
-      ['bsr-candidate igb2', 'rp-candidate igb2 group-prefix 239.1.0.0/16'])
+      ['bsr-candidate igb2', 'rp-candidate igb2', 'group-prefix 239.1.0.0/16'])
 check('on, a candidate: the fixed address left out even when one is kept',
       [line for line in lines(render('pimd.conf', config(dict(candidate, rp_address='192.0.2.9'), TWO))) if 'rp-address' in line], [])
 check('each line ends with a newline: the file is read line by line',

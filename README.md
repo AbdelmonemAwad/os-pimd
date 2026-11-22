@@ -101,8 +101,9 @@ node:
   OPNsense's template helpers: `+TARGETS`, off writing nothing but the header and NO, `no phyint` first,
   one phyint line for each interface switched on by its device - a VLAN among them - with its TTL
   threshold, the fixed address with and without its groups, the candidate with and without its group
-  prefix, the switch YES with two interfaces and NO with one, with one twice, or with one switched off,
-  YES for a candidate on one of them and NO for one whose interface is not switched on or not given;
+  prefix - the prefix on a line of its own, as pimd 3.4.0 reads it - the switch YES with two interfaces
+  and NO with one, with one twice, or with one switched off, YES for a candidate on one of them and NO for
+  one whose interface is not switched on or not given;
 - **the Status tab's script** - `tools/test-status.py`, 20 checks, with a stand-in `pimctl` answering as
   pimd 3.4.0's `-j` does: the five tables, their columns alone, nulls, the interfaces named from a
   `config.xml`, a table refused, an answer that is not JSON or not an object, `pimctl` missing or stuck,
@@ -114,9 +115,9 @@ node:
   that is not an interface's left out, a refusing object not stopping the reload, the service in
   OPNsense's list while pimd can run and not with one interface or a candidate's interface not switched
   on;
-- **the model** - `tools/test-model.php`, 38 checks: the rendezvous point's address and groups taken and
-  refused, what a Save asks for on and off, what Apply refuses, and the model's XML in step with the
-  templates;
+- **the model** - `tools/test-model.php`, 40 checks: the rendezvous point's address and groups taken and
+  refused, each refused once when the field's own type has refused it already, what a Save asks for on and
+  off, what Apply refuses, and the model's XML in step with the templates;
 - **the page's API** - `tools/test-mvc.php`, 9 checks: Apply as OPNsense's reconfigure with the filter in
   it, refused with its reasons and pimd left stopped, the Status tab's answer;
 - **the page's script** - `tools/test-page.py`, 18 checks: parsed by node, its markup, its tables and its

@@ -88,9 +88,16 @@ namespace OPNsense\Base {
             $this->interfaces = (object)['interface' => new Rows(self::$rows)];
         }
 
+        /* the fields' own types, as a stand-in: [field => message] each refuses before the model's checks */
+        public static $typeRefuses = [];
+
         public function performValidation($validateFullModel = false)
         {
-            return new Messages();
+            $messages = new Messages();
+            foreach (self::$typeRefuses as $field => $text) {
+                $messages->appendMessage(new Messages\Message($text, $field));
+            }
+            return $messages;
         }
     }
 }
@@ -161,6 +168,24 @@ namespace {
     foreach (['10.0.0.0/8', '239.0.0.0', '224.0.0.0/3', '239.0.0.0/33', '239.0.0.0/x', '240.0.0.0/4'] as $bad) {
         check(array_keys(save(['rp_group' => $bad])) === ['general.rp_group'], "the groups $bad: refused on its field");
     }
+    /* a value the field's own type refuses (NetworkField: no length, not an address) gets that one message alone */
+    BaseModel::$typeRefuses = ['general.rp_group' => 'A group range with its length, such as 239.0.0.0/8.'];
+    BaseModel::$settings = general(['rp_group' => '239.0.0.0']);
+    $said = [];
+    foreach ((new Pimd())->performValidation() as $message) {
+        $said[] = $message->getField() . ': ' . $message->getMessage();
+    }
+    check($said === ['general.rp_group: A group range with its length, such as 239.0.0.0/8.'],
+        "the groups 239.0.0.0, refused by the field's type: one message, not the model's as well");
+    BaseModel::$typeRefuses = ['general.rp_address' => 'An IPv4 address.'];
+    BaseModel::$settings = general(['rp_address' => '192.0.2.0/24']);
+    $said = [];
+    foreach ((new Pimd())->performValidation() as $message) {
+        $said[] = $message->getField();
+    }
+    check($said === ['general.rp_address'], "the address 192.0.2.0/24, refused by the field's type: one message");
+    BaseModel::$typeRefuses = [];
+
     check(array_keys(save(['rp_address' => ''])) === ['general.rp_address'], 'on, fixed, no address: asked for on its field');
     check(save(['rp_address' => '', 'enabled' => '0']) === [], 'off, fixed, no address: taken');
     check(array_keys(save(['rp_mode' => 'candidate', 'rp_address' => ''])) === ['general.rp_interface'],

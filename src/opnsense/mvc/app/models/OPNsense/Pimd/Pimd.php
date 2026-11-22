@@ -29,10 +29,16 @@ class Pimd extends BaseModel
         $group = trim((string)$this->general->rp_group);
         $interface = trim((string)$this->general->rp_interface);
 
-        if ($address !== '' && !self::unicast($address)) {
+        /* a field its own type has refused already (not an address, no length) is not refused twice */
+        $refused = [];
+        foreach ($messages as $message) {
+            $refused[$message->getField()] = true;
+        }
+
+        if ($address !== '' && empty($refused['general.rp_address']) && !self::unicast($address)) {
             $messages->appendMessage(new Message(gettext('A unicast IPv4 address, not a group, 0.0.0.0 or 255.255.255.255.'), 'general.rp_address'));
         }
-        if ($group !== '' && !self::groupRange($group)) {
+        if ($group !== '' && empty($refused['general.rp_group']) && !self::groupRange($group)) {
             $messages->appendMessage(new Message(gettext('A group range inside 224.0.0.0/4, such as 239.0.0.0/8.'), 'general.rp_group'));
         }
         if ($on && $mode === 'static' && $address === '') {
