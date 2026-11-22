@@ -119,7 +119,7 @@ node:
   templates;
 - **the page's API** - `tools/test-mvc.php`, 9 checks: Apply as OPNsense's reconfigure with the filter in
   it, refused with its reasons and pimd left stopped, the Status tab's answer;
-- **the page's script** - `tools/test-page.py`, 12 checks: parsed by node, its markup, its tables and its
+- **the page's script** - `tools/test-page.py`, 18 checks: parsed by node, its markup, its tables and its
   API calls in step;
 - **the installation** - `tools/test-install.py`, 35 checks, the installer, the removal, the package's
   scripts and `place-menu.sh` in a temporary root: every file laid down with its mode and taken away, the
