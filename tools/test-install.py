@@ -18,8 +18,9 @@ in its order - pimd stopped, the filter, the files, and pimd started only with s
 with (two interfaces, and a candidate's interface one of them), said stopped when on with others;
 the removal stopping pimd before anything goes, taking the files the templates wrote, nothing of the
 plugin left, the filter reloaded without the hook, and the package pimd removed only when the installer
-installed it and nothing else needs it; nothing done by the old package's pre-deinstall in an upgrade; and
-every configd action the scripts, the hook and the page's API ask for in the plugin's actions file.
+installed it and nothing else needs it; nothing done by the old package's pre-deinstall in an upgrade;
+every configd action the scripts, the hook and the page's API ask for in the plugin's actions file; and the
+stop action OK with nothing to stop and an error with a pimd that does not stop.
 
     python3 tools/test-install.py"""
 import os
@@ -378,6 +379,42 @@ for path in ('src/opnsense/mvc/app/controllers/OPNsense/Pimd/Api/ServiceControll
 asked |= {'start', 'stop', 'restart', 'reload', 'status'}
 check('every configd action the scripts, the hook and the page\'s API ask for is in actions_pimd.conf',
       (sorted(asked - actions), sorted(asked)), ([], ['reload', 'restart', 'show', 'start', 'status', 'stop']))
+
+# The stop action as configd runs it - its command and empty parameters through sh - against a stand-in for
+# the package pimd's rc script that answers as rc.subr does: onestop exits 1 with "pimd not running?" when
+# there is nothing to stop, onestatus exits 1 when pimd is not running. OPNsense's reconfigure answers an
+# Apply with the plugin off by the stop's exit, so a stop with nothing to stop has to be OK, and a pimd still
+# running after it an error.
+with open(os.path.join(ROOT, 'src/opnsense/service/conf/actions.d/actions_pimd.conf'), encoding='utf-8') as handle:
+    stop = re.search(r'^\[stop\]\ncommand:(.*)$', handle.read(), re.M).group(1)
+with tempfile.TemporaryDirectory() as tmp:
+    rc = os.path.join(tmp, 'rc.d-pimd')
+    running = os.path.join(tmp, 'running')
+    stuck = os.path.join(tmp, 'stuck')
+    Box.write(rc, '#!/bin/sh\ncase "$1" in\n'
+                  'onestop) [ -f {run} ] || {{ echo "pimd not running?" >&2; exit 1; }}\n'
+                  '  [ -f {stuck} ] && exit 1\n  rm -f {run}; echo "Stopping pimd." ;;\n'
+                  'onestatus) [ -f {run} ] && {{ echo "pimd is running as pid 1."; exit 0; }}\n'
+                  '  echo "pimd is not running."; exit 1 ;;\n'
+                  'esac\n'.format(run=running, stuck=stuck), 0o755)
+
+    def stopped(command, is_running, is_stuck=False):
+        """the command's exit, and whether pimd runs after it"""
+        for path, there in ((running, is_running), (stuck, is_stuck)):
+            if there:
+                Box.write(path, '')
+            elif os.path.exists(path):
+                os.remove(path)
+        done = subprocess.run(['sh', '-c', command.replace(RC, rc)], capture_output=True, text=True, timeout=60)
+        return done.returncode, os.path.exists(running)
+
+    check('the rc stand-in as rc.subr: onestop with nothing to stop exits 1', stopped(RC + ' onestop', False),
+          (1, False))
+    check('the stop action with pimd not running: OK, as after an install, a refused Apply or a stop in Services',
+          stopped(stop + ' ', False), (0, False))
+    check('the stop action with pimd running: pimd stopped, OK', stopped(stop + ' ', True), (0, False))
+    check('the stop action with a pimd that does not stop: an error, pimd still running',
+          (stopped(stop + ' ', True, True)[0] != 0, os.path.exists(running)), (True, True))
 
 print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)
 sys.exit(1 if failures else 0)

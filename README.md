@@ -50,7 +50,9 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 - **the service** - pimd started, stopped and restarted by configd through the package's rc script, in
   OPNsense's Services list and its widget, and at the head of the page. Apply is OPNsense's reconfigure:
   pimd stopped, the filter reloaded, `/usr/local/etc/pimd.conf` and `/etc/rc.conf.d/pimd` written from
-  the templates, pimd started again while it is on. The switch in `/etc/rc.conf.d/pimd` is what OPNsense
+  the templates, pimd started again while it is on. A stop has done its work when pimd is not running
+  after it, so an Apply that switches the plugin off is not answered failed because pimd had stopped
+  already. The switch in `/etc/rc.conf.d/pimd` is what OPNsense
   starts it by at boot; it says YES only with the settings Apply starts pimd with - on, two interfaces
   switched on and, as a candidate, the candidate's interface one of them - and pimd is in the Services
   list only then, so no Start is offered there that could not work;
@@ -122,12 +124,13 @@ node:
   it, refused with its reasons and pimd left stopped, the Status tab's answer;
 - **the page's script** - `tools/test-page.py`, 18 checks: parsed by node, its markup, its tables and its
   API calls in step;
-- **the installation** - `tools/test-install.py`, 35 checks, the installer, the removal, the package's
+- **the installation** - `tools/test-install.py`, 39 checks, the installer, the removal, the package's
   scripts and `place-menu.sh` in a temporary root: every file laid down with its mode and taken away, the
   menu at XGS 69 or under Services, nothing copied with a syntax error, the package `pimd` installed when
   missing and removed only when the installer installed it and nothing else needs it, the Apply in its
-  order, pimd not started with one interface or a candidate's interface not switched on, pimd stopped before anything goes, nothing done by the old package in an upgrade, and every
-  configd action asked for in the plugin's actions file;
+  order, pimd not started with one interface or a candidate's interface not switched on, pimd stopped before anything goes, nothing done by the old package in an upgrade, every
+  configd action asked for in the plugin's actions file, and its stop action against a stand-in that
+  answers as rc.subr does: OK with nothing to stop, an error with a pimd that does not stop;
 - **the self-update** - `tools/test-self-update.py`, 45 checks, as os-blocklists has it;
 - **the strings** - `tools/check-strings.py`: each of the 90 strings the GUI shows is in `source.json`;
   32 have their Arabic in opnsense-arabic already, the other 58 wait for it there;
