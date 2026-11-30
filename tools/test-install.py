@@ -6,16 +6,18 @@
 As os-quota's test: the scripts are run with sh from a copy of the repository in which their absolute
 paths are moved into the temporary root - /usr/local, PHP's /var/lib/php/tmp, the caches in /tmp,
 /conf/config.xml, /etc/rc.conf.d/pimd - and stand-ins answer for what only a firewall has: service,
-configctl, pkg and the package pimd's rc script, each writing down how it was called. Two things FreeBSD
-does otherwise are bridged in the copy: BSD's `cp -R dir/` copies what dir holds, written `dir/.` for
-GNU's cp; BSD's `mktemp -t prefix` takes a prefix, which a stand-in gives GNU's mktemp; and install's
--o root -g wheel, which a test run by anyone cannot take, is left out by a stand-in.
+configctl, pkg, OPNsense's run_migrations.php and the package pimd's rc script, each writing down how it
+was called. Two things FreeBSD does otherwise are bridged in the copy: BSD's `cp -R dir/` copies what dir
+holds, written `dir/.` for GNU's cp; BSD's `mktemp -t prefix` takes a prefix, which a stand-in gives GNU's
+mktemp; and install's -o root -g wheel, which a test run by anyone cannot take, is left out by a stand-in.
 
 What is checked is what the scripts do: which files are laid down with which modes, where the menu goes,
 that nothing is copied when a file has a syntax error, the package pimd installed by the installer when it
-is not there and marked so - and said when it cannot be - and left alone when it is; the page's Apply done
-in its order - pimd stopped, the filter, the files, and pimd started only with settings Apply starts it
-with (two interfaces, and a candidate's interface one of them), said stopped when on with others;
+is not there and marked so - and said when it cannot be - and left alone when it is; OPNsense's migrations
+run for this model alone once it is laid down and before the Apply, by the installer as by the package's
+post-install; the page's Apply done in its order - pimd stopped, the filter, the files, and pimd started
+only with settings Apply starts it with (two interfaces, and a candidate's interface one of them), said
+stopped when on with others;
 the removal stopping pimd before anything goes, taking the files the templates wrote, nothing of the
 plugin left, the filter reloaded without the hook, and the package pimd removed only when the installer
 installed it and nothing else needs it; nothing done by the old package's pre-deinstall in an upgrade;
@@ -42,6 +44,8 @@ RC = '/usr/local/etc/rc.d/pimd'                      # the package pimd's, not t
 RCCONF = '/etc/rc.conf.d/pimd'
 CONF = '/usr/local/etc/pimd.conf'
 MARK = '/usr/local/share/os-pimd/pimd-installed'
+MIGRATIONS = '/usr/local/opnsense/mvc/script/run_migrations.php'
+MODEL = '/usr/local/opnsense/mvc/app/models/OPNsense/Pimd/Pimd.xml'
 CACHES = ['/var/lib/php/tmp/opnsense_menu_cache.xml', '/var/lib/php/tmp/opnsense_acl_cache.json',
           '/tmp/opnsense_menu_cache.xml', '/tmp/opnsense_acl_cache.json']
 COMMIT = '0123456789abcdef0123456789abcdef01234567'
@@ -231,6 +235,9 @@ with tempfile.TemporaryDirectory() as tmp:
     # install.sh, a fresh install without the package pimd: off by default
     for cache in CACHES:
         box.write(box.fake + cache, 'cached')
+    # OPNsense's migrations, writing down how they were called and whether the model was there by then
+    box.write(box.fake + MIGRATIONS, '#!/bin/sh\necho "run_migrations.php $* model=$([ -f %s ] && echo yes || echo no)" '
+              '>> %s\n' % (box.fake + MODEL, box.calls), 0o755)
     box.write(os.path.join(box.repo, '.source-commit'), COMMIT + ' 2026-11-22T12:00:00+00:00\n')
     box.forget()
     rc, out = box.run('install/install.sh')
@@ -244,6 +251,10 @@ with tempfile.TemporaryDirectory() as tmp:
           (menu_own, []))
     check('install.sh, off: configd, then pimd stopped, the filter, the files, nothing started',
           box.called('service') + box.called('configctl'), ['service configd restart'] + APPLY)
+    check('install.sh: the model\'s migrations run once the model is laid down, this model\'s only, before the Apply - '
+          'as the package\'s post-install, so no boot saves config.xml for them',
+          [c for c in box.called() if c.startswith(('service', 'run_migrations', 'configctl'))],
+          ['service configd restart', 'run_migrations.php OPNsense/Pimd model=yes'] + APPLY)
     check('install.sh: the modes', [box.mode(p) for p in (
         '/usr/local/opnsense/scripts/pimd/status.py', '/usr/local/opnsense/scripts/pimd/settings.py',
         '/usr/local/opnsense/scripts/pimd/self-update.py', '/usr/local/opnsense/scripts/pimd/place-menu.sh', HOOK,
@@ -341,6 +352,8 @@ with tempfile.TemporaryDirectory() as tmp:
           (0, True, 'PIM Multicast installed: the page is at Services > PIM Multicast (off until it is turned on in Settings)'))
     check('post-install.sh, off: configd, then the Apply in its order, nothing started',
           box.called('service') + box.called('configctl'), ['service configd restart'] + APPLY)
+    check('post-install.sh: the model\'s migrations, this model\'s only, as install.sh runs them',
+          box.called('run_migrations'), ['run_migrations.php OPNsense/Pimd model=yes'])
     box.config(ON)
     box.forget()
     rc, out = box.run('pkg/post-install.sh')

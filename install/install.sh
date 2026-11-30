@@ -63,6 +63,13 @@ service configd restart > /dev/null
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \
     /tmp/opnsense_menu_cache.xml /tmp/opnsense_acl_cache.json
 
+# The settings in config.xml at the model's version, as the package's post-install does it: only this
+# model's. Without it the section stays at version 0.0.0 until the next boot, where OPNsense's own
+# migrations save config.xml - a revision nobody made. Once at the model's version, nothing is saved here.
+if [ -x /usr/local/opnsense/mvc/script/run_migrations.php ]; then
+    /usr/local/opnsense/mvc/script/run_migrations.php OPNsense/Pimd || true
+fi
+
 # What the page's Apply does: pimd stopped, the filter reloaded so the plugin's PIM and IGMP rules follow
 # the settings, pimd.conf and /etc/rc.conf.d/pimd written, then pimd started while it is on with settings
 # Apply starts it with (settings.py's "runs") - so an update runs the new files - and left stopped

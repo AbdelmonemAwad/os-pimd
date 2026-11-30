@@ -86,7 +86,8 @@ jobs:
         run: sh tools/check-uninstall.sh .
 
       # The installer, the removal, the package's scripts and place-menu.sh, run in a temporary root
-      # with stand-ins for service, configctl, pkg and the package pimd's rc script.
+      # with stand-ins for service, configctl, pkg, OPNsense's run_migrations.php and the package pimd's
+      # rc script.
       - name: Install, removal and menu, in a temporary root
         run: python3 tools/test-install.py
 

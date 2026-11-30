@@ -124,11 +124,12 @@ PHP 8.5 and node:
   it, refused with its reasons and pimd left stopped, the Status tab's answer;
 - **the page's script** - `tools/test-page.py`, 18 checks: parsed by node, its markup, its tables and its
   API calls in step;
-- **the installation** - `tools/test-install.py`, 39 checks, the installer, the removal, the package's
+- **the installation** - `tools/test-install.py`, 41 checks, the installer, the removal, the package's
   scripts and `place-menu.sh` in a temporary root: every file laid down with its mode and taken away, the
   menu at XGS 69 or under Services, nothing copied with a syntax error, the package `pimd` installed when
-  missing and removed only when the installer installed it and nothing else needs it, the Apply in its
-  order, pimd not started with one interface or a candidate's interface not switched on, pimd stopped before anything goes, nothing done by the old package in an upgrade, every
+  missing and removed only when the installer installed it and nothing else needs it, OPNsense's
+  migrations for this model alone, by `install.sh` as by the package's post-install, once the files are
+  laid down and before the Apply, the Apply in its order, pimd not started with one interface or a candidate's interface not switched on, pimd stopped before anything goes, nothing done by the old package in an upgrade, every
   configd action asked for in the plugin's actions file, and its stop action against a stand-in that
   answers as rc.subr does: OK with nothing to stop, an error with a pimd that does not stop;
 - **the self-update** - `tools/test-self-update.py`, 67 checks, as os-blocklists has it, and a repository
@@ -243,9 +244,11 @@ sh install/install.sh
 
 It checks the PHP with `php -l` and the Python with `py_compile` before anything is copied, installs
 OPNsense's package `pimd` when it is not there, copies `src/` onto `/usr/local`, puts the page in the menu
-(`place-menu.sh`: XGS with os-xgs-npu, Services without), and does what the page's Apply does. pimd does
-not run until it is turned on in Settings with two interfaces and applied. Safe to run again: the settings
-in config.xml are kept.
+(`place-menu.sh`: XGS with os-xgs-npu, Services without), runs OPNsense's migrations for this plugin's
+model alone, as the package's post-install does, so its settings in config.xml are at the model's version
+at once and not saved by the next boot, and does what the page's Apply does. pimd does not run until it is
+turned on in Settings with two interfaces and applied. Safe to run again: the settings in config.xml are
+kept.
 
 `sh install/uninstall.sh` stops pimd, removes the files the templates wrote and the plugin's own, reloads
 the filter without its rules, and removes the package `pimd` when the installer installed it and nothing
