@@ -63,9 +63,9 @@ service configd restart > /dev/null
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \
     /tmp/opnsense_menu_cache.xml /tmp/opnsense_acl_cache.json
 
-# The settings in config.xml at the model's version, as the package's post-install does it: only this
-# model's. Without it the section stays at version 0.0.0 until the next boot, where OPNsense's own
-# migrations save config.xml - a revision nobody made. Once at the model's version, nothing is saved here.
+# OPNsense's migrations for this model alone, once its files are laid down and before the Apply, as the
+# package's post-install runs them. os-modsecurity's installer, without them, left its own section of
+# config.xml at version 0.0.0 until the next boot, whose migrations then saved config.xml.
 if [ -x /usr/local/opnsense/mvc/script/run_migrations.php ]; then
     /usr/local/opnsense/mvc/script/run_migrations.php OPNsense/Pimd || true
 fi

@@ -94,6 +94,10 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 - **an update from a release** - there is no release yet. In the lab, at the earlier code, `check`
   refused (no signed release); a check now says that no release is published yet (status `none`), not a
   failure. The reporter waits on the relay's GitHub App being installed for this repository.
+- **the migrations at installation, on a firewall** - `install.sh`'s run of OPNsense's migrations for
+  this model is tested in a temporary root only: no lab run has had it yet. What it changes in config.xml
+  was seen with os-modsecurity's installer, not with this one: there, without it, the section stayed at
+  version 0.0.0 until the next boot, whose migrations then saved config.xml.
 
 ## What is tested
 
@@ -230,8 +234,8 @@ over 0849899 as an owner updates, 34 of 34 files as in the archive:
 - each shutdown clean, no panic and no crash dump; each time the box put back as found, and os-xgs-npu's
   `verify.sh` after it: 15 passed, 0 failed, 1 worth a look.
 
-Not tested: a PIM neighbour, a plain OPNsense and the page in a browser - see
-[Not yet, and why](#not-yet-and-why).
+Not tested: a PIM neighbour, a plain OPNsense, the page in a browser and the migrations at installation
+on a firewall - see [Not yet, and why](#not-yet-and-why).
 
 ## Installation
 
@@ -247,10 +251,9 @@ sh install/install.sh
 It checks the PHP with `php -l` and the Python with `py_compile` before anything is copied, installs
 OPNsense's package `pimd` when it is not there, copies `src/` onto `/usr/local`, puts the page in the menu
 (`place-menu.sh`: XGS with os-xgs-npu, Services without), runs OPNsense's migrations for this plugin's
-model alone, as the package's post-install does, so its settings in config.xml are at the model's version
-at once and not saved by the next boot, and does what the page's Apply does. pimd does not run until it is
-turned on in Settings with two interfaces and applied. Safe to run again: the settings in config.xml are
-kept.
+model alone, as the package's post-install does, and does what the page's Apply does. pimd does not run
+until it is turned on in Settings with two interfaces and applied. Safe to run again: the settings in
+config.xml are kept.
 
 `sh install/uninstall.sh` stops pimd, removes the files the templates wrote and the plugin's own, reloads
 the filter without its rules, and removes the package `pimd` when the installer installed it and nothing
