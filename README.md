@@ -84,14 +84,8 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   not run: the lab has no second PIM router yet. The plan's is a plain OPNsense VM, which waits on an
   elevated window on the lab's PC to start the lab VMs. The two lab appliances as neighbours over their
   direct link is the other way: the second XGS 3300's half was read and is ready (a route back to the
-  source's network over the link, and no tunnel selector that takes PIM or the group); it waits on the
-  XGS 136, which the lab has not reached since 2026-11-30, and on one lab run that holds both.
-- **a reboot of the XGS 136** - pimd started by a reboot when Apply would start it, and not started with
-  refused settings. On 2026-11-22 OPNsense's own boot step was run there in place of a reboot (below); a
-  real reboot passed on the second XGS 3300. It waits on the XGS 136 answering again.
-- **the last fix on the XGS 136** - the stop action that answers an Apply switching the plugin off with
-  pimd already stopped as done ran on the second XGS 3300 only; the XGS 136 ran the commit before it,
-  the same in every other file.
+  source's network over the link, and no tunnel selector that takes PIM or the group); it waits on one
+  lab run that holds both appliances.
 - **a plain OPNsense** - the plan's run of this part on a plain OPNsense VM, and phase 0's reference runs
   there (the module and the package, pimd between two networks, IGMP's IP options, the reload): they wait
   on the same elevated window to start the lab VMs.
@@ -139,7 +133,7 @@ PHP 8.5 and node:
   answers as rc.subr does: OK with nothing to stop, an error with a pimd that does not stop;
 - **the self-update** - `tools/test-self-update.py`, 45 checks, as os-blocklists has it;
 - **the strings** - `tools/check-strings.py`: each of the 100 strings the GUI shows is in `source.json`;
-  33 have their Arabic in opnsense-arabic already, the other 67 wait for it there;
+  all 100 have their Arabic in opnsense-arabic;
 - **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
   `py_compile` and pyflakes, `sh -n`, XML and JSON, nothing private, no Arabic in the code, the copyright
   line; and, by hand, the page kit (kit).
@@ -213,8 +207,27 @@ On the second XGS 3300, 2026-11-30, at that fix: an Apply switching the plugin o
 after the installation, after a refused Apply, after a Stop from Services (pimd gone in 4 s) and with
 pimd running; `configctl pimd stop` with nothing running: OK.
 
-Not tested: a PIM neighbour, a reboot of the XGS 136, the last fix on the XGS 136, a plain OPNsense and
-the page in a browser - see [Not yet, and why](#not-yet-and-why).
+On the XGS 136, 2026-11-30, at 51f3cbc (the fix; the same files as this branch's tip but for this README,
+the page's note on the fast path with its string, and two comments), installed over 0849899 as an owner
+updates, 34 of 34 files as in the archive:
+
+- **an Apply switching the plugin off** - with pimd running: done, pimd stopped, pimd.conf empty, NO in
+  its rc switch, no rules, not in Services; again with pimd stopped already: done, config.xml unchanged,
+  and `configctl pimd stop` OK; on, then a Stop from Services, then off: done each time;
+- **a reboot with settings Apply starts pimd with** - the LAN bridge and the management port at TTL 1, a
+  fixed rendezvous point: the management port answered about 125 s after the reboot; rc started pimd
+  75 s into the boot, YES in its rc switch, pimd in Services, the two PIM interfaces up, the rendezvous
+  point, the six rules; a stream after it, 1500 of 1500 in 30 s, the (S,G) route on the source tree;
+- **a reboot with settings Apply refuses** - a candidate on an interface not switched on: Apply answered
+  failed with "Candidate interface is not one of those switched on in the Interfaces tab.", pimd stopped.
+  The management port answered about 115 s after the reboot; pimd not started, nothing from pimd in the
+  system log, NO in its rc switch, not in Services, the settings kept. The six PIM and IGMP rules stay loaded
+  while Apply refuses, also after a boot;
+- each shutdown clean, no panic and no crash dump; each time the box put back as found, and os-xgs-npu's
+  `verify.sh` after it: 15 passed, 0 failed, 1 worth a look.
+
+Not tested: a PIM neighbour, a plain OPNsense and the page in a browser - see
+[Not yet, and why](#not-yet-and-why).
 
 ## Installation
 
