@@ -1,0 +1,28 @@
+<!--
+    SPDX-License-Identifier: BSD-2-Clause
+    Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+-->
+<form>
+    <field>
+        <id>interface.enabled</id>
+        <label>Enabled</label>
+        <type>checkbox</type>
+    </field>
+    <field>
+        <id>interface.interface</id>
+        <label>Interface</label>
+        <type>dropdown</type>
+        <help>An interface pimd runs on: it speaks PIM to the routers there, asks its hosts by IGMP which groups they want, and forwards those groups' streams to them. It needs an IPv4 address.</help>
+    </field>
+    <field>
+        <id>interface.ttl_threshold</id>
+        <label>TTL threshold</label>
+        <type>text</type>
+        <help>A multicast packet leaves by this interface only when its TTL is above this value. 1, pimd's own: every packet that may still be routed. A higher value keeps a stream sent with a small TTL inside the networks it was meant for.</help>
+    </field>
+    <field>
+        <id>interface.description</id>
+        <label>Description</label>
+        <type>text</type>
+    </field>
+</form>

@@ -5,9 +5,11 @@
 </picture>
 
 <p align="center">
-  <img alt="status: planned" src="https://img.shields.io/badge/status-planned-lightgrey.svg?style=flat-square">
+  <img alt="status: written, not released" src="https://img.shields.io/badge/status-written%2C%20not%20released-lightgrey.svg?style=flat-square">
   <a href="https://github.com/AbdelmonemAwad/os-pimd/actions/workflows/checks.yml"><img alt="checks on main" src="https://img.shields.io/github/actions/workflow/status/AbdelmonemAwad/os-pimd/checks.yml?branch=main&amp;style=flat-square&amp;label=checks"></a>
   <a href="LICENSE"><img alt="licence: BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-blue.svg?style=flat-square"></a>
+  <a href="#what-is-tested"><img alt="OPNsense 26.7" src="https://img.shields.io/badge/OPNsense-26.7-d94f00.svg?style=flat-square"></a>
+  <a href="https://github.com/AbdelmonemAwad/opnsense-arabic"><img alt="the page in English and in Arabic" src="https://img.shields.io/badge/GUI-English%20%C2%B7%20Arabic-2da44e.svg?style=flat-square"></a>
   <a href="https://github.com/AbdelmonemAwad/os-xgs-npu"><img alt="part of os-xgs-npu" src="https://img.shields.io/badge/part%20of-os--xgs--npu-9a6700.svg?style=flat-square"></a>
 </p>
 
@@ -15,19 +17,287 @@
 
 A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks that need multicast routing beyond an IGMP proxy.
 
-> **Planned - nothing here runs yet.** This repository was opened on 2026-11-16 to hold
+> ~~**Planned - nothing here runs yet.** This repository was opened on 2026-11-16 to hold
 > PIM-SM Multicast Routing as a plugin of its own. No code has been written or moved into it, and there is no
-> release.
+> release.~~
+>
+> **Written, not released (2026-11-22).** The first part is here: a page that chooses the interfaces pimd
+> runs on, each with its TTL threshold, and the rendezvous point; pimd.conf written from a template; pimd
+> run by configd as one of the firewall's services; its neighbours, routes, rendezvous points and groups
+> in the Status tab. Off by default. ~~It has not run on an appliance yet.~~ It has run on two lab
+> appliances, the second XGS 3300 and the XGS 136, from 2026-11-22 to 2026-11-30: what ran there, and
+> what did not, is under [What is tested](#what-is-tested).
 
-## What it is to do
+<p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#licence">Licence</a></p>
 
-- pimd set from a page: interfaces, rendezvous point, thresholds;
-- its neighbours and routes shown;
-- the service run and watched like the other services of OPNsense.
+## What it does
+
+**Services: PIM Multicast** (XGS: PIM Multicast, order 69, when os-xgs-npu is installed), one page, off by
+default. Its way is phase 0's, settled on 2026-11-20 by the plan, the new-plugin standard and the sources
+of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
+
+- **the engine** - pimd 3.4.0, from OPNsense's own package `pimd`, with its rc script and `pimctl`, used
+  as they are. IPv4 only: pimd routes no IPv6 multicast. OPNsense's kernel carries `MROUTING`, the
+  multicast forwarding pimd needs;
+- **the interfaces** - the Interfaces tab: each interface pimd runs on, switched on or off, with its
+  **TTL threshold** - a multicast packet leaves by it only with a TTL above the value, 1 by default as in
+  pimd. pimd.conf starts with `no phyint`, so pimd runs on these and on no other: os-xgs-npu's internal
+  interfaces carry multicast too, and pimd would take every such interface by default. pimd does not
+  start with fewer than two, and Apply says so;
+- **the rendezvous point** - Settings: a fixed address (`rp-address`), the same on every PIM router of the
+  networks, or this firewall as a candidate (`bsr-candidate` and `rp-candidate` on one of the chosen
+  interfaces), elected by the bootstrap router mechanism; with the groups it serves, every group
+  (224.0.0.0/4) when left empty. The source-specific range 232.0.0.0/8 needs none;
+- **the service** - pimd started, stopped and restarted by configd through the package's rc script, in
+  OPNsense's Services list and its widget, and at the head of the page. Apply is OPNsense's reconfigure:
+  pimd stopped, the filter reloaded, `/usr/local/etc/pimd.conf` and `/etc/rc.conf.d/pimd` written from
+  the templates, pimd started again while it is on. A stop has done its work when pimd is not running
+  after it, so an Apply that switches the plugin off is not answered failed because pimd had stopped
+  already. The switch in `/etc/rc.conf.d/pimd` is what OPNsense
+  starts it by at boot; it says YES only with the settings Apply starts pimd with - on, two interfaces
+  switched on and, as a candidate, the candidate's interface one of them - and pimd is in the Services
+  list only then, so no Start is offered there that could not work;
+- **PIM and IGMP through the firewall** - rules the plugin registers on each chosen interface - never
+  among the owner's in Firewall: Rules: PIM to 224.0.0.13 (the neighbours' hellos, joins and prunes), PIM
+  to the firewall itself (a register to it as rendezvous point, a candidate's message to it as bootstrap
+  router), and IGMP to 224.0.0.0/4 with IP options allowed, as every IGMP report carries the router-alert
+  option. The stream itself takes the owner's own pass rule on its source's interface, as any traffic
+  through the firewall does, and leaves on the receivers' interfaces by OPNsense's default outbound rule;
+- **the Status tab** - from `pimctl -j`: the PIM neighbours, the multicast routes, the rendezvous points
+  pimd knows, the groups joined on each interface and pimd's own interfaces, each by OPNsense's
+  description beside its device name; and four cards above the tabs: pimd running or not - and when it
+  cannot be read, why, in the page's own words - its neighbours, its routes, the rendezvous point.
+
+## What it does not do
+
+- **no IPv6 multicast** - pimd is IPv4 only, and pim6sd is not in the plan;
+- **no dense mode and no AutoRP** - pimd-dense and mrouted are not built by OPNsense; AutoRP, one router
+  maker's old protocol, is left out; anycast rendezvous points, for several firewalls, are not in this
+  part;
+- **no pass for the stream** - the owner's rule decides it, on the source's interface;
+- **pimd's other settings stay pimd's own** - the switch to the source tree, the SSM range, IGMPv3, the
+  hello and query intervals, the DR priority.
+
+## Not yet, and why
+
+- **a plain OPNsense** - the plan's run of this part on a plain OPNsense VM, with a plain OPNsense as the
+  second PIM router, and phase 0's reference runs there (the module and the package, pimd between two
+  networks, IGMP's IP options, the reload): they wait on an elevated window on the lab's PC to start the
+  lab VMs.
+- **the page in a browser** - not opened yet, in either theme or language, and no photo of it: it waits
+  on the sitting at which the pages' photos are taken. What the page reads was read through its API.
+- **an update from a release** - there is no release yet. In the lab, at the earlier code, `check`
+  refused (no signed release); a check now says that no release is published yet (status `none`), not a
+  failure. The reporter waits on the relay's GitHub App being installed for this repository.
+
+## What is tested
+
+From this branch, away from an appliance (last run on 2026-11-30) - the checks, run under Python 3.14,
+PHP 8.5 and node:
+
+- **the templates** - `tools/test-template.py`, 20 checks, Jinja2 as configd renders it with a stand-in of
+  OPNsense's template helpers: `+TARGETS`, off writing nothing but the header and NO, `no phyint` first,
+  one phyint line for each interface switched on by its device - a VLAN among them - with its TTL
+  threshold, the fixed address with and without its groups, the candidate with and without its group
+  prefix - the prefix on a line of its own, as pimd 3.4.0 reads it - the switch YES with two interfaces
+  and NO with one, with one twice, or with one switched off, YES for a candidate on one of them and NO for
+  one whose interface is not switched on or not given;
+- **the Status tab's script** - `tools/test-status.py`, 20 checks, with a stand-in `pimctl` answering as
+  pimd 3.4.0's `-j` does: the five tables, their columns alone, nulls, the interfaces named from a
+  `config.xml`, a table refused, an answer that is not JSON or not an object, `pimctl` missing or stuck,
+  pimd's socket missing, each failure by its code with pimctl's own words beside it, every code one the
+  page has its own sentence for, the script run as configd runs it;
+- **the firewall hook** - `tools/test-firewall-hook.py`, 23 checks, os-quota's harness: the rules through
+  each OPNsense's own method names (26.7, 26.7.3 to 26.7.8, 27.1), passes for PIM and IGMP on each chosen
+  interface alone, IP options on IGMP only, nothing while off or with fewer than two interfaces, a name
+  that is not an interface's left out, a refusing object not stopping the reload, the service in
+  OPNsense's list while pimd can run and not with one interface or a candidate's interface not switched
+  on;
+- **the model** - `tools/test-model.php`, 40 checks: the rendezvous point's address and groups taken and
+  refused, each refused once when the field's own type has refused it already, what a Save asks for on and
+  off, what Apply refuses, and the model's XML in step with the templates;
+- **the page's API** - `tools/test-mvc.php`, 9 checks: Apply as OPNsense's reconfigure with the filter in
+  it, refused with its reasons and pimd left stopped, the Status tab's answer;
+- **the page's script** - `tools/test-page.py`, 18 checks: parsed by node, its markup, its tables and its
+  API calls in step;
+- **the installation** - `tools/test-install.py`, 41 checks, the installer, the removal, the package's
+  scripts and `place-menu.sh` in a temporary root: every file laid down with its mode and taken away, the
+  menu at XGS 69 or under Services, nothing copied with a syntax error, the package `pimd` installed when
+  missing and removed only when the installer installed it and nothing else needs it, OPNsense's
+  migrations for this model alone, by `install.sh` as by the package's post-install, once the files are
+  laid down and before the Apply, the Apply in its order, pimd not started with one interface or a
+  candidate's interface not switched on, pimd stopped before anything goes, nothing done by the old
+  package in an upgrade, every configd action asked for in the plugin's actions file, and its stop
+  action against a stand-in that answers as rc.subr does: OK with nothing to stop, an error with a pimd
+  that does not stop;
+- **the self-update** - `tools/test-self-update.py`, 67 checks, as os-blocklists has it, and a repository
+  with no release said as none, not as a failure;
+- **the strings** - `tools/check-strings.py`: each of the 100 strings the GUI shows is in `source.json`;
+  all 100 have their Arabic in opnsense-arabic;
+- **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
+  `py_compile` and pyflakes, `sh -n`, XML and JSON, nothing private, no Arabic in the code, the copyright
+  line; and, by hand, the page kit (kit).
+
+**On two lab appliances** - the second XGS 3300 and the XGS 136, OPNsense 26.7.9_1 with os-xgs-npu (its
+main of 2026-11-21 on 2026-11-22, its release 0.2.0-alpha.1.3 after it). Each time installed as an owner
+would, from a `git archive` of this branch and `install/install.sh` on a box without the plugin; the
+settings set through the page's own controllers; the stream sent at TTL 8 to 239.1.1.1, UDP; each box
+put back as it was found at the end. Times are UTC.
+
+On the second XGS 3300, 2026-11-22, at 337b577 and then 0849899 (two faults found and fixed there):
+
+- **the module and the package** (L0) - `ip_mroute` in the kernel, pimd 3.4.0 in OPNsense's repository;
+  `install.sh` installed it, started nothing and left config.xml as it was; without pimd, 3000 datagrams
+  sent and 0 routed;
+- **a stream set from the page alone** (L2) - a routed port and the LAN bridge, a fixed rendezvous point:
+  3000 of 3000 and 4000 of 4000 received (100%), the (S,G) route on the source tree, and the Status
+  tab's routes, rendezvous point, group and interfaces, each with OPNsense's description. 44 s after the
+  receiver left, the group and the route were gone: 2000 in, 0 out;
+- **the fast path** (L3) - about 96 Mbit/s for 60 s, with the fast path on, with 224.0.0.0/4 in
+  `flow_exclude`, and with it off: 600000 of 600000 received each time, no flow row for the group,
+  nothing sent out of the WAN port. The fast path leaves the routed stream to the host;
+- **IGMP's IP options** (L4) - the plugin's IGMP rule passed the reports (229 packets); with allow-opts
+  taken out of it for the test, the reports still passed, pimd saw the group and 3000 of 3000 arrived, so
+  OPNsense 26.7.9 does not need it. The rule keeps it;
+- **a reload** (L6) - a TTL threshold of 16 taken by a SIGHUP, with the same pids; and the threshold
+  itself: a stream at TTL 8 gave 2000 in and 0 out;
+- **this firewall as candidate** - with a group prefix, pimd 3.4.0 did not offer itself: the template
+  wrote the prefix on the candidate's line (fixed in 0849899: a line of its own). After the fix, elected
+  for 239.0.0.0/8 and 2000 of 2000 routed. On an interface not switched on: Apply refused it, and neither
+  `install.sh` again nor a reboot started pimd;
+- **the settings and Apply refused** - each refused setting on its own field, config.xml unchanged; a
+  group range without a length got two messages (fixed in 0849899: one). Apply with fewer than two
+  interfaces, one twice, TTL 0 or 256: refused, pimd stopped, not in Services;
+- **a fixed rendezvous point with a group range**, and Services' stop, start and restart;
+- **a reboot** - pimd started at the boot with its two interfaces and the rendezvous point, the six
+  rules loaded, 3000 of 3000 after it;
+- **off, and the removal** - off and Apply: pimd stopped, its files empty, no rules. `uninstall.sh`
+  removed every file and the package `pimd` it had installed. `self-update.py check` refused: no release.
+
+On the XGS 136, 2026-11-22, at 0849899 (no fault):
+
+- the module and the package; the installation; without pimd 1000 in and 0 out; pimd by hand between two
+  networks with the owner's rules alone, 1500 of 1500;
+- the settings and Apply refused, as on the 3300;
+- a stream set from the page alone, the LAN bridge and the management port with a fixed rendezvous point:
+  1500 of 1500; with the fast path on, 30000 of 30000 at 1000 datagrams/s of 1200 bytes for 30 s, no flow
+  row for the group; the Status tab during it; 1000 in and 0 out after the receiver left;
+- the reload; the TTL threshold (0 of 1000, then 1000 of 1000); this firewall as candidate, elected after
+  70 s, 1000 of 1000; a fixed rendezvous point with a group range; Services' stop, start and restart;
+- `install.sh` again with pimd running (restarted, settings kept) and with refused settings (not started);
+- OPNsense's own boot step, the rc start limited to pimd, in place of a reboot: pimd started with good
+  settings, and nothing with refused ones;
+- the menu at XGS 69, pimd's lines in the system log; off; the removal. IGMP's IP options could not be
+  answered here: the receiver, a jail on the LAN bridge, passed with the owner's rules alone.
+
+On the XGS 136, 2026-11-29, at 0849899: installed on a box without the plugin, 34 of 34 files as in the
+archive; Apply with the LAN bridge and the management port and a fixed rendezvous point: two PIM
+interfaces, the rendezvous point, the six rules, and 1500 of 1500 received in 30 s, the (S,G) route on the
+source tree. A first stream gave 0, a lab fault and not the plugin's:
+os-xgs-npu's bridge rule took the receiver jail's link out of the LAN bridge; held in it, it got all.
+
+On the second XGS 3300, 2026-11-29, at 0849899: the refused settings again (a fixed mode with no address;
+a group, 0.0.0.0 or 255.255.255.255 as the address; an address with a length; not an address; a group
+range outside 224.0.0.0/4 or without a length; a candidate with no interface), each refused once with its
+own message, config.xml unchanged; Apply refused with no interface, one, a second switched off, one
+twice, TTL 0 or 256: pimd stopped, NO in its rc switch, no rules, not in Services. One fault: with pimd
+not running, an Apply switching the plugin off was answered failed - fixed in the stop action.
+
+On the second XGS 3300, 2026-11-30, at that fix: an Apply switching the plugin off answered done right
+after the installation, after a refused Apply, after a Stop from Services (pimd gone in 4 s) and with
+pimd running; `configctl pimd stop` with nothing running: OK.
+
+On the XGS 136, 2026-11-30, at 51f3cbc (the fix; this branch's tip differs from it in this README, the
+page's note on the fast path with its string, three comments, the run of OPNsense's migrations in
+`install.sh` and the answer before the first release in `self-update.py`, each with its test), installed
+over 0849899 as an owner updates, 34 of 34 files as in the archive:
+
+- **an Apply switching the plugin off** - with pimd running: done, pimd stopped, pimd.conf empty, NO in
+  its rc switch, no rules, not in Services; again with pimd stopped already: done, config.xml unchanged,
+  and `configctl pimd stop` OK; on, then a Stop from Services, then off: done each time;
+- **a reboot with settings Apply starts pimd with** - the LAN bridge and the management port at TTL 1, a
+  fixed rendezvous point: the management port answered about 125 s after the reboot; rc started pimd
+  75 s into the boot, YES in its rc switch, pimd in Services, the two PIM interfaces up, the rendezvous
+  point, the six rules; a stream after it, 1500 of 1500 in 30 s, the (S,G) route on the source tree;
+- **a reboot with settings Apply refuses** - a candidate on an interface not switched on: Apply answered
+  failed with "Candidate interface is not one of those switched on in the Interfaces tab.", pimd stopped.
+  The management port answered about 115 s after the reboot; pimd not started, nothing from pimd in the
+  system log, NO in its rc switch, not in Services, the settings kept. The six PIM and IGMP rules stay loaded
+  while Apply refuses, also after a boot;
+- each shutdown clean, no panic and no crash dump; each time the box put back as found, and os-xgs-npu's
+  `verify.sh` after it: 15 passed, 0 failed, 1 worth a look.
+
+On the XGS 136 and the second XGS 3300 together, 2026-11-30 18:51-19:05, as two PIM routers over their
+direct link (L5): the XGS 136 at 6c5d1b9, installed on it after 51f3cbc and its section were taken away,
+the rendezvous point (fixed, its own address) and the first hop, with its management port and Port8
+switched on; the second XGS 3300, with 51f3cbc installed already, the router downstream, with Port8 and
+the LAN bridge switched on; each interface at TTL 1. The source a PC on the XGS 136's management port,
+the receiver a FreeBSD host on the second XGS 3300's LAN; no route, rule or tunnel changed for it:
+
+- **the migrations at installation** - `install.sh` rc 0 in 6 s, 34 of 34 files as in the archive; it ran
+  OPNsense's migrations for this model ("Migrated OPNsense\Pimd\Pimd from 0.0.0 to 1.0.0"), saved
+  config.xml once and wrote the section at the model's version, 1.0.0; the page's saves after it, on and
+  off, kept 1.0.0. No reboot followed it;
+- **a PIM neighbour** - hellos both ways over the link; each router's neighbours list the other on it,
+  priority 1, the second XGS 3300 the designated router, the XGS 136's Status tab data with the
+  interface's description;
+- **a Join from the router downstream, and the stream** - the second XGS 3300's Join went up the link; the
+  XGS 136 held the (*,G) route with no member of its own and the (S,G) route on the source tree,
+  forwarding from its management port onto the link, and the second XGS 3300 from the link to the LAN
+  bridge: 1500 of 1500 received (100%) in 30 s, 1500 on each capture of the path, no flow row for the
+  group on either box;
+- **the prune** - the receiver left at 30 s while the source sent for 61 s: 5.2 s after the leave the
+  second XGS 3300's Prune went up the link, and the XGS 136's last datagram onto it left 0.3 ms before
+  that Prune was captured, 1707 sent onto the link of 3000 in; after it the XGS 136's route had no outgoing
+  interface and the second XGS 3300's group was gone. The receiver had 1446 of 1446 in its span;
+- an observation, not a fault: each kernel counted every datagram it forwarded once more as arrived on the
+  wrong interface, as FreeBSD loops multicast back on output, so pimd sent an Assert every 3 s on the
+  outgoing interface; nothing was lost, and the single-box runs showed the same flag;
+- each box put back as found: off and Apply done on both, the XGS 136 back at 51f3cbc as found, and
+  os-xgs-npu's `verify.sh` after it: 15 passed, 0 failed, 1 worth a look on the XGS 136; 10 passed, 0
+  failed, 1 worth a look on the second XGS 3300.
+
+Not tested: a plain OPNsense, the page in a browser and an update from a release - see
+[Not yet, and why](#not-yet-and-why).
+
+## Installation
+
+It is not in the OPNsense plugin repository, so there is no `pkg install os-pimd`, and there is no
+release yet.
+
+**From a checkout** of this repository, on the firewall, as root:
+
+```sh
+sh install/install.sh
+```
+
+It checks the PHP with `php -l` and the Python with `py_compile` before anything is copied, installs
+OPNsense's package `pimd` when it is not there, copies `src/` onto `/usr/local`, puts the page in the menu
+(`place-menu.sh`: XGS with os-xgs-npu, Services without), runs OPNsense's migrations for this plugin's
+model alone, as the package's post-install does, and does what the page's Apply does. pimd does not run
+until it is turned on in Settings with two interfaces and applied. Safe to run again: the settings in
+config.xml are kept.
+
+`sh install/uninstall.sh` stops pimd, removes the files the templates wrote and the plugin's own, reloads
+the filter without its rules, and removes the package `pimd` when the installer installed it and nothing
+else needs it. The settings stay in config.xml.
+
+**From a package**, once there is a release: `tools/make-package.sh` builds it on a firewall, and
+`release.yml` in a FreeBSD virtual machine for each release, as os-blocklists does; the package depends on
+`pimd`.
+
+## Updates
+
+As os-blocklists: taken by hand, to this repository's **releases** - from **XGS: Updates**, its
+*Plugins* tab, where an os-xgs-npu that lists this plugin is installed, or by running
+`/usr/local/opnsense/scripts/pimd/self-update.py` (`check` to ask). A release is installed only as its
+owner signed it (`release.json` and its Ed25519 signature, the public key in `release-keys/`), only
+forward, by the `install/install.sh` it carries. No cron entry runs it. Until the first release is
+published, a check says "no release is published yet" (status `none`), not a failure.
 
 ## Where it fits
 
-It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on Sophos XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates**, its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue.
+It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates**, its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue. It installs the same on a plain OPNsense, where pf alone carries the traffic. For one network's hosts to receive a stream from another without PIM routers, OPNsense's own IGMP Proxy is the simpler way.
 
 ## Licence
 

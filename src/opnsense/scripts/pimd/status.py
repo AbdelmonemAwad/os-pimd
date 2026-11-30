@@ -1,0 +1,159 @@
+#!/usr/local/bin/python3
+#-
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+#
+"""The Status tab of Services: PIM Multicast: what pimd knows, through pimctl (settled point 10).
+
+pimctl -j asks the running pimd over its socket and prints one JSON object, each table an array named
+after it, each row an object keyed by the table's column headings in lower case with every run of other
+characters made one underscore (pimd 3.4.0's ipc.c):
+
+    show neighbor       neighbor      interface, address, priority, mode, uptime_expires
+    show mrt            mrt           source, group, rp_address, flags
+    show rp             rp            group_address, rp_address, prio, holdtime, type
+    show interface      interface     interface, state, address, priority, hello, nbr, dr_address, dr_priority
+    show igmp groups    igmp_group    interface, group, source, last_reported, timeout, version
+
+Each row is kept with those columns alone, every value a string ('' where pimd gives null), and the
+interface's OPNsense name and description beside its device name, from config.xml. A table pimctl does
+not answer is empty, and why is said once. Prints one JSON object and exits 0 whatever happens: the page
+asks it through configd, and a failure here must reach the page as a sentence, not as nothing.
+
+Why is said as a code, which the page turns into a sentence of its own through lang._() - a sentence
+written here would reach an Arabic page in English - with what pimctl or Python said beside it as the
+detail, untranslated as any program's own output is:
+
+    no_socket    pimd is on but its socket is not there: pimd is not running; no detail
+    no_pimctl    pimctl is not there: the package pimd is missing
+    timeout      pimctl did not answer within TIMEOUT seconds
+    not_json     pimctl's answer is not a JSON object
+    refused      pimctl answered with an error; the detail is the first line it wrote
+    failed       pimctl could not be run, or this script failed; the detail says how
+
+    status.py
+"""
+
+import json
+import os
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+PIMCTL = '/usr/local/sbin/pimctl'
+SOCKET = '/var/run/pimd.sock'
+CONFIG = '/conf/config.xml'
+XGS_MENU = '/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml'
+TIMEOUT = 5
+# why a reading failed, as the page's reasons in index.volt name it (the docstring above)
+CODES = ('no_socket', 'no_pimctl', 'timeout', 'not_json', 'refused', 'failed')
+
+# (the page's name, pimctl's words, the array in its answer, the columns kept)
+TABLES = (
+    ('neighbors', ['show', 'neighbor'], 'neighbor', ('interface', 'address', 'priority', 'mode', 'uptime_expires')),
+    ('routes', ['show', 'mrt'], 'mrt', ('source', 'group', 'rp_address', 'flags')),
+    ('rps', ['show', 'rp'], 'rp', ('group_address', 'rp_address', 'prio', 'holdtime', 'type')),
+    ('interfaces', ['show', 'interface'], 'interface',
+     ('interface', 'state', 'address', 'priority', 'hello', 'nbr', 'dr_address', 'dr_priority')),
+    ('groups', ['show', 'igmp', 'groups'], 'igmp_group',
+     ('interface', 'group', 'source', 'last_reported', 'timeout', 'version')),
+)
+
+
+def settings(path=CONFIG):
+    """(on, {device: (name, description)}) from config.xml; off and no names when it cannot be read."""
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return False, {}
+    on = (root.findtext('OPNsense/Pimd/general/enabled') or '').strip() == '1'
+    names = {}
+    interfaces = root.find('interfaces')
+    for node in list(interfaces) if interfaces is not None else []:
+        device = (node.findtext('if') or '').strip()
+        if device:
+            names[device] = (node.tag, (node.findtext('descr') or '').strip() or node.tag.upper())
+    return on, names
+
+
+def text(value):
+    if value is None:
+        return ''
+    if isinstance(value, bool):
+        return 'yes' if value else 'no'
+    return str(value)
+
+
+def ask(words, pimctl=PIMCTL):
+    """pimctl's answer as (dict, None, ''), or (None, code, detail)."""
+    try:
+        done = subprocess.run([pimctl, '-j'] + words, capture_output=True, text=True, timeout=TIMEOUT)
+    except FileNotFoundError:
+        return None, 'no_pimctl', ''
+    except subprocess.TimeoutExpired:
+        return None, 'timeout', ''
+    except OSError as exc:
+        return None, 'failed', str(exc)
+    if done.returncode != 0:
+        why = (done.stderr or done.stdout).strip().splitlines()
+        return None, 'refused', '%s: %s' % (' '.join(words), why[0] if why else 'exit %d' % done.returncode)
+    try:
+        answer = json.loads(done.stdout)
+    except ValueError:
+        return None, 'not_json', ' '.join(words)
+    if not isinstance(answer, dict):
+        return None, 'not_json', ' '.join(words)
+    return answer, None, ''
+
+
+def rows(answer, key, columns, names):
+    out = []
+    table = answer.get(key)
+    for row in table if isinstance(table, list) else []:
+        if not isinstance(row, dict):
+            continue
+        kept = {column: text(row.get(column)) for column in columns}
+        if 'interface' in kept:
+            name, descr = names.get(kept['interface'], ('', ''))
+            kept['interface_name'] = name
+            kept['interface_descr'] = descr
+        out.append(kept)
+    return out
+
+
+def status(pimctl=PIMCTL, socket=SOCKET, config=CONFIG, xgs_menu=XGS_MENU):
+    on, names = settings(config)
+    result = {'status': 'ok', 'enabled': on, 'project': os.path.exists(xgs_menu), 'running': False,
+              'error': None, 'detail': '', 'summary': {}}
+    for name, _, _, _ in TABLES:
+        result[name] = []
+    if not os.path.exists(socket):
+        if on:
+            result['error'] = 'no_socket'
+        return result
+    for name, words, key, columns in TABLES:
+        answer, code, detail = ask(words, pimctl)
+        if answer is None:
+            if result['error'] is None:
+                result['error'], result['detail'] = code, detail
+            continue
+        result['running'] = True
+        result[name] = rows(answer, key, columns, names)
+        if key == 'mrt':
+            for field in ('number_of_groups', 'number_of_cache_mirrors'):
+                if field in answer:
+                    result['summary'][field] = text(answer[field])
+    return result
+
+
+def main():
+    try:
+        result = status()
+    except Exception as exc:                                           # noqa: BLE001 - said, never raised
+        result = {'status': 'failed', 'error': 'failed', 'detail': 'status.py: %s' % exc}
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

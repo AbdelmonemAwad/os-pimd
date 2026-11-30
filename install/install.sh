@@ -1,0 +1,110 @@
+#!/bin/sh
+#-
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+#
+# Install the PIM Multicast plugin from a copy of this repository on the firewall:
+#   sh install/install.sh
+# Safe to run again after an update: settings in config.xml are kept. Off by default: once this has run,
+# pimd does not run until it is turned on in Settings, given two interfaces, and applied.
+
+set -e
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+
+# Syntax first, on the tree about to be copied, so nothing with an error is ever copied - as
+# os-blocklists found (2026-10-29). The Python is compiled into a directory of its own, removed after,
+# not beside the tree's files.
+for f in $(find "${HERE}/src" -name '*.php' -o -name '*.inc'); do
+    php -l "$f" > /dev/null
+done
+PYC=$(mktemp -d -t os-pimd-check)
+trap 'rm -rf "${PYC}"' EXIT
+for f in $(find "${HERE}/src" -name '*.py'); do
+    PYTHONPYCACHEPREFIX="${PYC}" python3 -m py_compile "$f"
+done
+rm -rf "${PYC}"
+trap - EXIT
+
+# The engine: pimd 3.4.0, from OPNsense's own package pimd (settled point 1), with its rc script and
+# pimctl. Installed here when it is not there, and marked so: the removal takes it away again only when
+# this installed it and no other package needs it. Without it the page says pimctl is missing and pimd
+# cannot start.
+install -d -m 0755 /usr/local/share/os-pimd
+if ! pkg info -e pimd > /dev/null 2>&1; then
+    if pkg install -y pimd > /dev/null 2>&1; then
+        echo "installed by install/install.sh" > /usr/local/share/os-pimd/pimd-installed
+    else
+        echo "The package pimd could not be installed (pkg install pimd): pimd cannot start until it is."
+    fi
+fi
+
+# plugin files: src/ maps to /usr/local
+# The public keys a release must be signed with for self-update.py to install it (its SIGNED
+# RELEASES) are the set this tree holds and no other: the installed ones go first, so a key the tree
+# dropped goes with this install.
+rm -rf /usr/local/opnsense/scripts/pimd/release-keys
+cp -R "${HERE}/src/" /usr/local/
+chmod 644 /usr/local/opnsense/scripts/pimd/release-keys/*.pub
+chmod 755 /usr/local/opnsense/scripts/pimd/*.py /usr/local/opnsense/scripts/pimd/place-menu.sh
+chmod 644 /usr/local/opnsense/scripts/pimd/i18n/ui/source.json /usr/local/opnsense/scripts/pimd/menu/*.xml
+chmod 644 /usr/local/etc/inc/plugins.inc.d/pimd.inc \
+    /usr/local/opnsense/service/conf/actions.d/actions_pimd.conf \
+    /usr/local/opnsense/service/templates/OPNsense/Pimd/+TARGETS \
+    /usr/local/opnsense/service/templates/OPNsense/Pimd/pimd.conf \
+    /usr/local/opnsense/service/templates/OPNsense/Pimd/rc.conf.d
+
+# The page's place in the menu: the XGS section where os-xgs-npu is installed, Services where it is
+# not. place-menu.sh writes the menu file and says which it chose: "xgs" or "own".
+WHERE=$(/usr/local/opnsense/scripts/pimd/place-menu.sh)
+
+# reload configd actions, menu and ACL caches
+service configd restart > /dev/null
+# PHP keeps them in its own temporary directory on 26.7 (/var/lib/php/tmp); /tmp is where they were
+rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \
+    /tmp/opnsense_menu_cache.xml /tmp/opnsense_acl_cache.json
+
+# OPNsense's migrations for this model alone, once its files are laid down and before the Apply, as the
+# package's post-install runs them. os-modsecurity's installer, without them, left its own section of
+# config.xml at version 0.0.0 until the next boot, whose migrations then saved config.xml.
+if [ -x /usr/local/opnsense/mvc/script/run_migrations.php ]; then
+    /usr/local/opnsense/mvc/script/run_migrations.php OPNsense/Pimd || true
+fi
+
+# What the page's Apply does: pimd stopped, the filter reloaded so the plugin's PIM and IGMP rules follow
+# the settings, pimd.conf and /etc/rc.conf.d/pimd written, then pimd started while it is on with settings
+# Apply starts it with (settings.py's "runs") - so an update runs the new files - and left stopped
+# otherwise: off, or on with settings Apply refuses, which its page says the reasons for.
+configctl pimd stop > /dev/null 2>&1 || true
+configctl filter reload skip_alias > /dev/null 2>&1 || true
+configctl template reload OPNsense/Pimd > /dev/null 2>&1 || true
+SETTINGS=$(python3 /usr/local/opnsense/scripts/pimd/settings.py enabled 2> /dev/null) || SETTINGS=
+case ${SETTINGS} in
+*'"runs": true'*)
+    configctl pimd start > /dev/null 2>&1 || true
+    STATE="running" ;;
+*'"enabled": true'*)
+    STATE="stopped: Apply on its page says why" ;;
+*)
+    STATE="off until it is turned on in Settings" ;;
+esac
+
+# What this install is, for the self-update: the commit, from a git checkout, or from the
+# .source-commit stamp that an xgs-image-builder image or the self-update leaves in the tree.
+# Without either it is recorded as unknown, and the self-update takes the latest release once.
+REV=; RDATE=; RSRC=unknown
+if [ -e "${HERE}/.git" ] && REV=$(git -C "${HERE}" rev-parse HEAD 2>/dev/null); then
+    RDATE=$(git -C "${HERE}" log -1 --format=%cI 2>/dev/null); RSRC=git
+elif [ -s "${HERE}/.source-commit" ]; then
+    read -r REV RDATE _ < "${HERE}/.source-commit"; RSRC=stamp
+else
+    REV=
+fi
+case ${REV} in *[!0-9a-f]*) REV=; RDATE=; RSRC=unknown ;; esac
+printf '{"commit": "%s", "date": "%s", "source": "%s", "installed_at": %s}\n' \
+    "${REV}" "${RDATE}" "${RSRC}" "$(date +%s)" > /usr/local/share/os-pimd/installed.json
+
+if [ "${WHERE}" = xgs ]; then
+    echo "PIM Multicast installed: XGS > PIM Multicast (${STATE})"
+else
+    echo "PIM Multicast installed: Services > PIM Multicast (${STATE})"
+fi

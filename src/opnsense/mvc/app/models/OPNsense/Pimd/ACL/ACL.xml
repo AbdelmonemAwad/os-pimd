@@ -1,0 +1,14 @@
+<!--
+    SPDX-License-Identifier: BSD-2-Clause
+    Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+-->
+<acl>
+    <page-services-pimd>
+        <name>Services: PIM Multicast</name>
+        <description>Allow access to PIM multicast routing: pimd's interfaces, rendezvous point and service, its neighbours and routes</description>
+        <patterns>
+            <pattern>ui/pimd/*</pattern>
+            <pattern>api/pimd/*</pattern>
+        </patterns>
+    </page-services-pimd>
+</acl>
