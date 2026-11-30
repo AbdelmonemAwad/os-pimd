@@ -290,7 +290,7 @@
             </span>
             <span class="text-muted">{{ lang._('What pimd has now, as pimctl reads it.') }}</span>
         </div>
-        <div id="pm-project" style="display: none;"><div class="hidden text-muted ui-note" data-for="help_for_status">{{ lang._('os-xgs-npu is installed: whether its fast path leaves a routed multicast stream to the host is not measured yet.') }}</div></div>
+        <div id="pm-project" style="display: none;"><div class="hidden text-muted ui-note" data-for="help_for_status">{{ lang._('os-xgs-npu is installed: its fast path leaves a routed multicast stream to the host.') }}</div></div>
         <div id="pm-alone" style="display: none;"><div class="hidden text-muted ui-note" data-for="help_for_status">{{ lang._('Without os-xgs-npu pf alone carries the traffic.') }}</div></div>
         <div class="xgs-head pm-note">{{ lang._('Neighbours') }}</div>
         <div class="pm-table table-responsive">

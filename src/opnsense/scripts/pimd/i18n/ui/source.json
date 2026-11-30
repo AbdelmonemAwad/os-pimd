@@ -86,7 +86,7 @@
  "not running",
  "nothing is routed",
  "off",
- "os-xgs-npu is installed: whether its fast path leaves a routed multicast stream to the host is not measured yet.",
+ "os-xgs-npu is installed: its fast path leaves a routed multicast stream to the host.",
  "pimctl could not be run, or the status script failed.",
  "pimctl did not answer in time.",
  "pimctl gave an answer that could not be read.",

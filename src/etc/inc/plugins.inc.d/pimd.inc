@@ -25,12 +25,14 @@
  *
  * allow-opts because pf drops a packet with IP options unless the rule that passes it allows them, and
  * every IGMP report carries the router-alert option. FreeBSD main lets IGMP's router alert through
- * without it; the 15.1 tree under OPNsense 26.7 was not read, so the rule carries it (the lab's L4 says
- * whether it is needed). Priority 1, as core's own CARP rule, so that neither the owner's block rules nor
- * the default deny come before the routing protocol the page turned on; the protocols are link-local
- * control traffic and unicast PIM to the firewall itself, nothing that crosses it. The stream is not
- * passed here: it takes the owner's rule on its source's interface, as any traffic through the firewall
- * does, and leaves on the receivers' interfaces under OPNsense's default outbound rule.
+ * without it, and so did OPNsense 26.7.9 in the lab's L4 (2026-11-22, second XGS 3300): with allow-opts
+ * taken out of this rule the reports still passed and pimd still saw the group. The rule carries it all
+ * the same, which costs nothing, for a pf that drops them. Priority 1, as core's own CARP rule, so that
+ * neither the owner's block rules nor the default deny come before the routing protocol the page turned
+ * on; the protocols are link-local control traffic and unicast PIM to the firewall itself, nothing that
+ * crosses it. The stream is not passed here: it takes the owner's rule on its source's interface, as any
+ * traffic through the firewall does, and leaves on the receivers' interfaces under OPNsense's default
+ * outbound rule.
  *
  * A rule this hook cannot register must not stop the ruleset from loading (os-xgs-npu issue 969): the hook
  * runs inside filter_configure_sync(), and at boot an error escaping it leaves the machine at a
