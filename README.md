@@ -80,24 +80,15 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 
 ## Not yet, and why
 
-- **a PIM neighbour (L5)** - the Status tab's neighbours, and a Join from a PIM router downstream, have
-  not run: the lab has no second PIM router yet. The plan's is a plain OPNsense VM, which waits on an
-  elevated window on the lab's PC to start the lab VMs. The two lab appliances as neighbours over their
-  direct link is the other way: the second XGS 3300's half was read and is ready (a route back to the
-  source's network over the link, and no tunnel selector that takes PIM or the group); it waits on one
-  lab run that holds both appliances.
-- **a plain OPNsense** - the plan's run of this part on a plain OPNsense VM, and phase 0's reference runs
-  there (the module and the package, pimd between two networks, IGMP's IP options, the reload): they wait
-  on the same elevated window to start the lab VMs.
+- **a plain OPNsense** - the plan's run of this part on a plain OPNsense VM, with a plain OPNsense as the
+  second PIM router, and phase 0's reference runs there (the module and the package, pimd between two
+  networks, IGMP's IP options, the reload): they wait on an elevated window on the lab's PC to start the
+  lab VMs.
 - **the page in a browser** - not opened yet, in either theme or language, and no photo of it: it waits
   on the sitting at which the pages' photos are taken. What the page reads was read through its API.
 - **an update from a release** - there is no release yet. In the lab, at the earlier code, `check`
   refused (no signed release); a check now says that no release is published yet (status `none`), not a
   failure. The reporter waits on the relay's GitHub App being installed for this repository.
-- **the migrations at installation, on a firewall** - `install.sh`'s run of OPNsense's migrations for
-  this model is tested in a temporary root only: no lab run has had it yet. What it changes in config.xml
-  was seen with os-modsecurity's installer, not with this one: there, without it, the section stayed at
-  version 0.0.0 until the next boot, whose migrations then saved config.xml.
 
 ## What is tested
 
@@ -134,9 +125,11 @@ PHP 8.5 and node:
   menu at XGS 69 or under Services, nothing copied with a syntax error, the package `pimd` installed when
   missing and removed only when the installer installed it and nothing else needs it, OPNsense's
   migrations for this model alone, by `install.sh` as by the package's post-install, once the files are
-  laid down and before the Apply, the Apply in its order, pimd not started with one interface or a candidate's interface not switched on, pimd stopped before anything goes, nothing done by the old package in an upgrade, every
-  configd action asked for in the plugin's actions file, and its stop action against a stand-in that
-  answers as rc.subr does: OK with nothing to stop, an error with a pimd that does not stop;
+  laid down and before the Apply, the Apply in its order, pimd not started with one interface or a
+  candidate's interface not switched on, pimd stopped before anything goes, nothing done by the old
+  package in an upgrade, every configd action asked for in the plugin's actions file, and its stop
+  action against a stand-in that answers as rc.subr does: OK with nothing to stop, an error with a pimd
+  that does not stop;
 - **the self-update** - `tools/test-self-update.py`, 67 checks, as os-blocklists has it, and a repository
   with no release said as none, not as a failure;
 - **the strings** - `tools/check-strings.py`: each of the 100 strings the GUI shows is in `source.json`;
@@ -234,8 +227,38 @@ over 0849899 as an owner updates, 34 of 34 files as in the archive:
 - each shutdown clean, no panic and no crash dump; each time the box put back as found, and os-xgs-npu's
   `verify.sh` after it: 15 passed, 0 failed, 1 worth a look.
 
-Not tested: a PIM neighbour, a plain OPNsense, the page in a browser and the migrations at installation
-on a firewall - see [Not yet, and why](#not-yet-and-why).
+On the XGS 136 and the second XGS 3300 together, 2026-11-30 18:51-19:05, as two PIM routers over their
+direct link (L5): the XGS 136 at 6c5d1b9, installed on it after 51f3cbc and its section were taken away,
+the rendezvous point (fixed, its own address) and the first hop, with its management port and Port8
+switched on; the second XGS 3300, with 51f3cbc installed already, the router downstream, with Port8 and
+the LAN bridge switched on; each interface at TTL 1. The source a PC on the XGS 136's management port,
+the receiver a FreeBSD host on the second XGS 3300's LAN; no route, rule or tunnel changed for it:
+
+- **the migrations at installation** - `install.sh` rc 0 in 6 s, 34 of 34 files as in the archive; it ran
+  OPNsense's migrations for this model ("Migrated OPNsense\Pimd\Pimd from 0.0.0 to 1.0.0"), saved
+  config.xml once and wrote the section at the model's version, 1.0.0; the page's saves after it, on and
+  off, kept 1.0.0. No reboot followed it;
+- **a PIM neighbour** - hellos both ways over the link; each router's neighbours list the other on it,
+  priority 1, the second XGS 3300 the designated router, the XGS 136's Status tab data with the
+  interface's description;
+- **a Join from the router downstream, and the stream** - the second XGS 3300's Join went up the link; the
+  XGS 136 held the (*,G) route with no member of its own and the (S,G) route on the source tree,
+  forwarding from its management port onto the link, and the second XGS 3300 from the link to the LAN
+  bridge: 1500 of 1500 received (100%) in 30 s, 1500 on each capture of the path, no flow row for the
+  group on either box;
+- **the prune** - the receiver left at 30 s while the source sent for 61 s: 5.2 s after the leave the
+  second XGS 3300's Prune went up the link, and the XGS 136's last datagram onto it left 0.3 ms before
+  that Prune was captured, 1707 sent onto the link of 3000 in; after it the XGS 136's route had no outgoing
+  interface and the second XGS 3300's group was gone. The receiver had 1446 of 1446 in its span;
+- an observation, not a fault: each kernel counted every datagram it forwarded once more as arrived on the
+  wrong interface, as FreeBSD loops multicast back on output, so pimd sent an Assert every 3 s on the
+  outgoing interface; nothing was lost, and the single-box runs showed the same flag;
+- each box put back as found: off and Apply done on both, the XGS 136 back at 51f3cbc as found, and
+  os-xgs-npu's `verify.sh` after it: 15 passed, 0 failed, 1 worth a look on the XGS 136; 10 passed, 0
+  failed, 1 worth a look on the second XGS 3300.
+
+Not tested: a plain OPNsense, the page in a browser and an update from a release - see
+[Not yet, and why](#not-yet-and-why).
 
 ## Installation
 
