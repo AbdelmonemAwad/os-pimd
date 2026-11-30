@@ -91,8 +91,9 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   on the same elevated window to start the lab VMs.
 - **the page in a browser** - not opened yet, in either theme or language, and no photo of it: it waits
   on the sitting at which the pages' photos are taken. What the page reads was read through its API.
-- **an update from a release** - there is no release yet, so the self-update has only refused (`check`:
-  no signed release); the reporter waits on the relay's GitHub App being installed for this repository.
+- **an update from a release** - there is no release yet. In the lab, at the earlier code, `check`
+  refused (no signed release); a check now says that no release is published yet (status `none`), not a
+  failure. The reporter waits on the relay's GitHub App being installed for this repository.
 
 ## What is tested
 
@@ -146,7 +147,7 @@ would, from a `git archive` of this branch and `install/install.sh` on a box wit
 settings set through the page's own controllers; the stream sent at TTL 8 to 239.1.1.1, UDP; each box
 put back as it was found at the end. Times are UTC.
 
-On the second XGS 3300, 2026-11-22, at 1f0b9fc and then 9d90b32 (two faults found and fixed there):
+On the second XGS 3300, 2026-11-22, at 337b577 and then 0849899 (two faults found and fixed there):
 
 - **the module and the package** (L0) - `ip_mroute` in the kernel, pimd 3.4.0 in OPNsense's repository;
   `install.sh` installed it, started nothing and left config.xml as it was; without pimd, 3000 datagrams
@@ -164,11 +165,11 @@ On the second XGS 3300, 2026-11-22, at 1f0b9fc and then 9d90b32 (two faults foun
 - **a reload** (L6) - a TTL threshold of 16 taken by a SIGHUP, with the same pids; and the threshold
   itself: a stream at TTL 8 gave 2000 in and 0 out;
 - **this firewall as candidate** - with a group prefix, pimd 3.4.0 did not offer itself: the template
-  wrote the prefix on the candidate's line (fixed in 9d90b32: a line of its own). After the fix, elected
+  wrote the prefix on the candidate's line (fixed in 0849899: a line of its own). After the fix, elected
   for 239.0.0.0/8 and 2000 of 2000 routed. On an interface not switched on: Apply refused it, and neither
   `install.sh` again nor a reboot started pimd;
 - **the settings and Apply refused** - each refused setting on its own field, config.xml unchanged; a
-  group range without a length got two messages (fixed in 9d90b32: one). Apply with fewer than two
+  group range without a length got two messages (fixed in 0849899: one). Apply with fewer than two
   interfaces, one twice, TTL 0 or 256: refused, pimd stopped, not in Services;
 - **a fixed rendezvous point with a group range**, and Services' stop, start and restart;
 - **a reboot** - pimd started at the boot with its two interfaces and the rendezvous point, the six
@@ -176,7 +177,7 @@ On the second XGS 3300, 2026-11-22, at 1f0b9fc and then 9d90b32 (two faults foun
 - **off, and the removal** - off and Apply: pimd stopped, its files empty, no rules. `uninstall.sh`
   removed every file and the package `pimd` it had installed. `self-update.py check` refused: no release.
 
-On the XGS 136, 2026-11-22, at 9d90b32 (no fault):
+On the XGS 136, 2026-11-22, at 0849899 (no fault):
 
 - the module and the package; the installation; without pimd 1000 in and 0 out; pimd by hand between two
   networks with the owner's rules alone, 1500 of 1500;
@@ -192,10 +193,10 @@ On the XGS 136, 2026-11-22, at 9d90b32 (no fault):
 - the menu at XGS 69, pimd's lines in the system log; off; the removal. IGMP's IP options could not be
   answered here: the receiver, a jail on the LAN bridge, passed with the owner's rules alone.
 
-On the XGS 136, 2026-11-29, at 0849899 (the same files as 9d90b32): installed on a box without the
-plugin, 34 of 34 files as in the archive; Apply with the LAN bridge and the management port and a fixed
-rendezvous point: two PIM interfaces, the rendezvous point, the six rules, and 1500 of 1500 received in
-30 s, the (S,G) route on the source tree. A first stream gave 0, a lab fault and not the plugin's:
+On the XGS 136, 2026-11-29, at 0849899: installed on a box without the plugin, 34 of 34 files as in the
+archive; Apply with the LAN bridge and the management port and a fixed rendezvous point: two PIM
+interfaces, the rendezvous point, the six rules, and 1500 of 1500 received in 30 s, the (S,G) route on the
+source tree. A first stream gave 0, a lab fault and not the plugin's:
 os-xgs-npu's bridge rule took the receiver jail's link out of the LAN bridge; held in it, it got all.
 
 On the second XGS 3300, 2026-11-29, at 0849899: the refused settings again (a fixed mode with no address;
@@ -209,9 +210,10 @@ On the second XGS 3300, 2026-11-30, at that fix: an Apply switching the plugin o
 after the installation, after a refused Apply, after a Stop from Services (pimd gone in 4 s) and with
 pimd running; `configctl pimd stop` with nothing running: OK.
 
-On the XGS 136, 2026-11-30, at 51f3cbc (the fix; the same files as this branch's tip but for this README,
-the page's note on the fast path with its string, and two comments), installed over 0849899 as an owner
-updates, 34 of 34 files as in the archive:
+On the XGS 136, 2026-11-30, at 51f3cbc (the fix; this branch's tip differs from it in this README, the
+page's note on the fast path with its string, three comments, the run of OPNsense's migrations in
+`install.sh` and the answer before the first release in `self-update.py`, each with its test), installed
+over 0849899 as an owner updates, 34 of 34 files as in the archive:
 
 - **an Apply switching the plugin off** - with pimd running: done, pimd stopped, pimd.conf empty, NO in
   its rc switch, no rules, not in Services; again with pimd stopped already: done, config.xml unchanged,
