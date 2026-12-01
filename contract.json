@@ -1,0 +1,78 @@
+{
+  "contract": 1,
+  "plugin": "os-pimd",
+  "scanned": "26.7.10",
+  "files": [
+    "/usr/local/etc/rc.configure_plugins",
+    "/usr/local/etc/rc.d/configd",
+    "/usr/local/opnsense/mvc/app/views/layout_partials/base_dialog.volt",
+    "/usr/local/opnsense/mvc/app/views/layout_partials/base_form.volt",
+    "/usr/local/opnsense/mvc/script/run_migrations.php",
+    "/usr/local/opnsense/scripts/firmware/register.php"
+  ],
+  "runtime": [
+    "/usr/local/sbin/configctl"
+  ],
+  "classes": {
+    "OPNsense\\Base\\ApiMutableModelControllerBase": [
+      "addBase",
+      "delBase",
+      "getBase",
+      "searchBase",
+      "setBase",
+      "toggleBase"
+    ],
+    "OPNsense\\Base\\ApiMutableServiceControllerBase": [
+      "getModel",
+      "invokeFirewallReload",
+      "reconfigureAction",
+      "serviceEnabled"
+    ],
+    "OPNsense\\Base\\BaseModel": [
+      "performValidation"
+    ],
+    "OPNsense\\Base\\FieldTypes\\ArrayField": [],
+    "OPNsense\\Base\\FieldTypes\\BooleanField": [],
+    "OPNsense\\Base\\FieldTypes\\DescriptionField": [],
+    "OPNsense\\Base\\FieldTypes\\IntegerField": [],
+    "OPNsense\\Base\\FieldTypes\\InterfaceField": [],
+    "OPNsense\\Base\\FieldTypes\\NetworkField": [],
+    "OPNsense\\Base\\FieldTypes\\OptionField": [],
+    "OPNsense\\Base\\IndexController": [
+      "getForm",
+      "indexAction"
+    ],
+    "OPNsense\\Base\\Messages\\Message": [],
+    "OPNsense\\Core\\Backend": [
+      "configdRun",
+      "configdpRun"
+    ],
+    "OPNsense\\Firewall\\Plugin": [
+      "registerFilterRule"
+    ]
+  },
+  "hooks": [
+    "firewall",
+    "interfaces",
+    "services"
+  ],
+  "configd": [
+    "filter reload skip_alias",
+    "template reload"
+  ],
+  "javascript": [
+    "UIBootgrid",
+    "ajaxCall",
+    "ajaxGet",
+    "mapDataToFormUI",
+    "saveFormToEndpoint",
+    "updateServiceControlUI"
+  ],
+  "unchecked": {
+    "/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml": "os-xgs-npu's",
+    "/usr/local/sbin/pimctl": "pimd's package",
+    "/var/lib/php/tmp/opnsense_acl_cache.json": "OPNsense's ACL cache: core's ACL.php names it in PHP's tempDir at run time. Removed so that this plugin's pages are allowed at once",
+    "/var/lib/php/tmp/opnsense_menu_cache.xml": "OPNsense's menu cache: core's MenuSystem.php names it in PHP's tempDir at run time. Removed so that the menu is read again with this plugin's entries",
+    "config.xml interfaces": "a section of config.xml that no model of OPNsense's declares at this release: read by its name"
+  }
+}
