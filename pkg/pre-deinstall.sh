@@ -1,5 +1,6 @@
 #!/bin/sh
-# Copyright (C) 2026 Abdelmonem Awad <eg2@live.com>. BSD 2-Clause License.
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>. BSD 2-Clause License.
 #
 # Run by pkg(8) before the files of os-pimd are removed. pimd is stopped here, through its rc script,
 # which is the package pimd's and stays; the switch the templates wrote goes in post-deinstall.
