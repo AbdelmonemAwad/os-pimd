@@ -40,6 +40,26 @@
  * Settings are read out of $config, not through the plugin's model, as os-quota's hook reads its own.
  */
 
+/* selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json */
+
+/*
+ * Whether the self-check (scripts/pimd/selfcheck.py) switched a part of the plugin off: its record names
+ * the part under "off". PIMD_SELFCHECK_RECORD, where defined, is the record read instead - '' none: the
+ * self-check's own dry run defines it so, to look at what the hook registers with nothing switched off. What
+ * the hook catches it keeps in $GLOBALS['pimd_selfcheck_error'], for that dry run to fail on.
+ */
+function pimd_selfcheck_off($part)
+{
+    $path = defined('PIMD_SELFCHECK_RECORD') ? PIMD_SELFCHECK_RECORD : '/var/db/os-pimd/selfcheck.json';
+    if ($path === '' || !is_readable($path)) {
+        return false;
+    }
+    $record = json_decode((string)@file_get_contents($path), true);
+    return is_array($record) && is_array($record['off'] ?? null) && is_array($record['off'][$part] ?? null);
+}
+
+/* selfcheck: end */
+
 function pimd_settings()
 {
     global $config;
@@ -122,7 +142,8 @@ function pimd_services()
 
 function pimd_firewall($fw)
 {
-    if (!pimd_enabled()) {
+    /* the self-check (scripts/pimd/selfcheck.py) switched the rules off: none, until a check passes */
+    if (!pimd_enabled() || pimd_selfcheck_off('rules')) {
         return $fw;
     }
     try {
@@ -150,6 +171,7 @@ function pimd_firewall($fw)
             }
         }
     } catch (\Throwable $e) {
+        $GLOBALS['pimd_selfcheck_error'] = $e->getMessage();
         syslog(LOG_ERR, 'pimd: the PIM and IGMP rules were left out: ' . $e->getMessage());
     }
 

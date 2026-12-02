@@ -1,0 +1,149 @@
+{
+ "rules": [
+  {
+   "conf": {
+    "#priority": 1,
+    "allowopts": false,
+    "descr": "PIM Multicast: PIM from the neighbours",
+    "direction": "in",
+    "disablereplyto": 1,
+    "interface": "lan",
+    "ipprotocol": "inet",
+    "label": "b43a5c771bf561645d44eeca039993c6",
+    "protocol": "pim",
+    "quick": true,
+    "statetype": "keep",
+    "to": "224.0.0.13",
+    "type": "pass"
+   },
+   "text": "pass in quick on igb1 inet proto pim from {any} to {224.0.0.13} keep state label \"b43a5c771bf561645d44eeca039993c6\" # PIM Multicast: PIM from the neighbours\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "allowopts": false,
+    "descr": "PIM Multicast: PIM to this firewall",
+    "direction": "in",
+    "disablereplyto": 1,
+    "interface": "lan",
+    "ipprotocol": "inet",
+    "label": "b061f940ea491680a69707cdcf9d8380",
+    "protocol": "pim",
+    "quick": true,
+    "statetype": "keep",
+    "to": "(self)",
+    "type": "pass"
+   },
+   "text": "pass in quick on igb1 inet proto pim from {any} to {(self)} keep state label \"b061f940ea491680a69707cdcf9d8380\" # PIM Multicast: PIM to this firewall\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "allowopts": true,
+    "descr": "PIM Multicast: IGMP from the hosts",
+    "direction": "in",
+    "disablereplyto": 1,
+    "interface": "lan",
+    "ipprotocol": "inet",
+    "label": "3086bd85d45ac4fafd36644575358a0e",
+    "protocol": "igmp",
+    "quick": true,
+    "statetype": "keep",
+    "to": "224.0.0.0/4",
+    "type": "pass"
+   },
+   "text": "pass in quick on igb1 inet proto igmp from {any} to {224.0.0.0/4} keep state allow-opts label \"3086bd85d45ac4fafd36644575358a0e\" # PIM Multicast: IGMP from the hosts\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "allowopts": false,
+    "descr": "PIM Multicast: PIM from the neighbours",
+    "direction": "in",
+    "disablereplyto": 1,
+    "interface": "wan",
+    "ipprotocol": "inet",
+    "label": "d6cc997b62922ec014204dd38d638730",
+    "protocol": "pim",
+    "quick": true,
+    "statetype": "keep",
+    "to": "224.0.0.13",
+    "type": "pass"
+   },
+   "text": "pass in quick on igb0 inet proto pim from {any} to {224.0.0.13} keep state label \"d6cc997b62922ec014204dd38d638730\" # PIM Multicast: PIM from the neighbours\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "allowopts": false,
+    "descr": "PIM Multicast: PIM to this firewall",
+    "direction": "in",
+    "disablereplyto": 1,
+    "interface": "wan",
+    "ipprotocol": "inet",
+    "label": "71e35a31be8275e8c6ca010a690f2300",
+    "protocol": "pim",
+    "quick": true,
+    "statetype": "keep",
+    "to": "(self)",
+    "type": "pass"
+   },
+   "text": "pass in quick on igb0 inet proto pim from {any} to {(self)} keep state label \"71e35a31be8275e8c6ca010a690f2300\" # PIM Multicast: PIM to this firewall\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "allowopts": true,
+    "descr": "PIM Multicast: IGMP from the hosts",
+    "direction": "in",
+    "disablereplyto": 1,
+    "interface": "wan",
+    "ipprotocol": "inet",
+    "label": "57e9ed48eefc0e49cf34028f496d8e94",
+    "protocol": "igmp",
+    "quick": true,
+    "statetype": "keep",
+    "to": "224.0.0.0/4",
+    "type": "pass"
+   },
+   "text": "pass in quick on igb0 inet proto igmp from {any} to {224.0.0.0/4} keep state allow-opts label \"57e9ed48eefc0e49cf34028f496d8e94\" # PIM Multicast: IGMP from the hosts\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "allowopts": false,
+    "descr": "PIM Multicast: self-check sample, PIM",
+    "direction": "in",
+    "disablereplyto": 1,
+    "interface": "lan",
+    "ipprotocol": "inet",
+    "label": "b43a5c771bf561645d44eeca039993c6",
+    "protocol": "pim",
+    "quick": true,
+    "statetype": "keep",
+    "to": "224.0.0.13",
+    "type": "pass"
+   },
+   "text": "pass in quick on igb1 inet proto pim from {any} to {224.0.0.13} keep state label \"b43a5c771bf561645d44eeca039993c6\" # PIM Multicast: self-check sample, PIM\n"
+  },
+  {
+   "conf": {
+    "#priority": 1,
+    "allowopts": true,
+    "descr": "PIM Multicast: self-check sample, IGMP",
+    "direction": "in",
+    "disablereplyto": 1,
+    "interface": "lan",
+    "ipprotocol": "inet",
+    "label": "3086bd85d45ac4fafd36644575358a0e",
+    "protocol": "igmp",
+    "quick": true,
+    "statetype": "keep",
+    "to": "224.0.0.0/4",
+    "type": "pass"
+   },
+   "text": "pass in quick on igb1 inet proto igmp from {any} to {224.0.0.0/4} keep state allow-opts label \"3086bd85d45ac4fafd36644575358a0e\" # PIM Multicast: self-check sample, IGMP\n"
+  }
+ ],
+ "written_by": "opnsense/core 26.7 Firewall classes (Plugin, FilterRule, Rule, Util)"
+}

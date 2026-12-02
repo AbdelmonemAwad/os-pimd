@@ -10,6 +10,17 @@
 
 # pimd first, while the rc script and the switch it reads are there; onestop whatever the switch says
 /usr/local/etc/rc.d/pimd onestop > /dev/null 2>&1 || true
+# selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
+# The self-check (selfcheck.py): a run still going stopped, and its hooks, its hourly look and its line in
+# OPNsense's status removed by their own names. The bracket keeps the pattern from matching a shell that
+# carries this text.
+/bin/pkill -f '/usr/local/opnsense/scripts/[p]imd/selfcheck' 2> /dev/null || true
+rm -f /usr/local/etc/rc.syshook.d/start/50-pimd-selfcheck \
+    /usr/local/etc/rc.syshook.d/update/50-pimd-selfcheck \
+    /usr/local/etc/cron.d/pimd-selfcheck \
+    /usr/local/opnsense/mvc/app/library/OPNsense/System/Status/PimdSelfCheckStatus.php
+# selfcheck: end
+
 rm -f /etc/rc.conf.d/pimd /usr/local/etc/pimd.conf
 
 PIMD=

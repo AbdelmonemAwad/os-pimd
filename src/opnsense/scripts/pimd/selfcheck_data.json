@@ -1,0 +1,252 @@
+{
+ "firewall": {
+  "constant": "PIMD_SELFCHECK_RECORD",
+  "error": "pimd_selfcheck_error",
+  "function": "pimd_firewall",
+  "hook": "/usr/local/etc/inc/plugins.inc.d/pimd.inc",
+  "marker": "PIM Multicast: ",
+  "nat": false,
+  "part": "rules",
+  "samples": [
+   {
+    "conf": {
+     "allowopts": false,
+     "descr": "PIM Multicast: self-check sample, PIM",
+     "direction": "in",
+     "disablereplyto": 1,
+     "interface": "lan",
+     "ipprotocol": "inet",
+     "protocol": "pim",
+     "quick": true,
+     "statetype": "keep",
+     "to": "224.0.0.13",
+     "type": "pass"
+    },
+    "prio": 1
+   },
+   {
+    "conf": {
+     "allowopts": true,
+     "descr": "PIM Multicast: self-check sample, IGMP",
+     "direction": "in",
+     "disablereplyto": 1,
+     "interface": "lan",
+     "ipprotocol": "inet",
+     "protocol": "igmp",
+     "quick": true,
+     "statetype": "keep",
+     "to": "224.0.0.0/4",
+     "type": "pass"
+    },
+    "prio": 1
+   }
+  ]
+ },
+ "kit": 1,
+ "models": [
+  "OPNsense\\Pimd\\Pimd"
+ ],
+ "opnsense": [
+  {
+   "entry": "/usr/local/etc/rc.configure_plugins",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/etc/rc.d/configd",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/script/run_migrations.php",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "/usr/local/opnsense/scripts/firmware/register.php",
+   "part": null,
+   "section": "files"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::addBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::delBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::getBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::searchBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::setBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableModelControllerBase::toggleBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableServiceControllerBase",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableServiceControllerBase::getModel",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableServiceControllerBase::invokeFirewallReload",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableServiceControllerBase::reconfigureAction",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\ApiMutableServiceControllerBase::serviceEnabled",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\BaseModel",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\BaseModel::performValidation",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\ArrayField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\BooleanField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\DescriptionField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\IntegerField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\InterfaceField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\NetworkField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\FieldTypes\\OptionField",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController::getForm",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\IndexController::indexAction",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Base\\Messages\\Message",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend::configdRun",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Core\\Backend::configdpRun",
+   "part": null,
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Firewall\\Plugin",
+   "part": "rules",
+   "section": "classes"
+  },
+  {
+   "entry": "OPNsense\\Firewall\\Plugin::registerFilterRule",
+   "part": "rules",
+   "section": "classes"
+  },
+  {
+   "entry": "filter reload skip_alias",
+   "part": "rules",
+   "section": "configd"
+  },
+  {
+   "entry": "template reload",
+   "part": null,
+   "section": "configd"
+  }
+ ],
+ "own": [
+  "/usr/local/etc/cron.d/pimd-selfcheck",
+  "/usr/local/etc/rc.syshook.d/start/50-pimd-selfcheck",
+  "/usr/local/etc/rc.syshook.d/update/50-pimd-selfcheck",
+  "/usr/local/opnsense/mvc/app/library/OPNsense/System/Status/PimdSelfCheckStatus.php",
+  "/usr/local/opnsense/scripts/pimd/safemode.py",
+  "/usr/local/opnsense/scripts/pimd/selfcheck.py",
+  "/usr/local/opnsense/scripts/pimd/selfcheck_core.py",
+  "/usr/local/opnsense/scripts/pimd/selfcheck_data.json",
+  "/usr/local/opnsense/scripts/pimd/selfcheck_probe.php",
+  "/usr/local/opnsense/service/conf/actions.d/actions_pimd.conf"
+ ],
+ "parts": {
+  "rules": "the PIM and IGMP rules"
+ },
+ "plugin": "os-pimd",
+ "record": "/var/db/os-pimd/selfcheck.json",
+ "services": true,
+ "state_dir": "/var/db/os-pimd",
+ "tag": "pimd",
+ "title": "PIM Multicast"
+}

@@ -299,6 +299,29 @@ published, a check says "no release is published yet" (status `none`), not a fai
 
 It is one part of the [os-xgs-npu](https://github.com/AbdelmonemAwad/os-xgs-npu) project, which puts OPNsense on XGS hardware, and works the way its other plugins do: changes by pull request, a release installed from **XGS: Updates**, its Arabic in [opnsense-arabic](https://github.com/AbdelmonemAwad/opnsense-arabic)'s catalogue. It installs the same on a plain OPNsense, where pf alone carries the traffic. For one network's hosts to receive a stream from another without PIM routers, OPNsense's own IGMP Proxy is the simpler way.
 
+<!-- selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json -->
+
+## Self-check
+
+At boot, after every update of OPNsense and after every install or update of the plugin, PIM Multicast looks at
+what it relies on in OPNsense as it is on this firewall now: the files, classes, methods, configd actions and
+templates its `contract.json` names, and what its own checks read (`configctl pimd selfcheck` runs it by
+hand). Where something of a part no longer holds, that part alone is switched off - the rest of the plugin
+and the traffic go on - and OPNsense's status, the bell in its header, names it until a later check passes
+again: within the hour, at the next boot or after the next update. Each part switched off is an error line in
+the system log under `pimd`, which os-xgs-npu's problem reporter sends, keeps or leaves as its owner chose.
+
+| Part | Switched off | What it looks at |
+|---|---|---|
+| PIM and IGMP rules | No pass rule for PIM and IGMP is registered: pimd still runs, and what reaches it is what the owner's rules let in. | The rules as OPNsense's own classes write them (each a quick pass for PIM or IGMP on its own interface, IGMP's with allow-opts), and the firewall classes and configd actions they use. |
+
+The self-checks of all the plugins installed look one after another, never all at once. The record of the
+last one is `/var/db/os-pimd/selfcheck.json`. It cannot see what no file and no command shows - how OPNsense
+behaves with real traffic - which os-xgs-npu's behaviour tests look at on a lab appliance before a release
+reaches anyone.
+
+<!-- selfcheck: end -->
+
 ## Licence
 
 BSD 2-Clause - see [LICENSE](LICENSE).

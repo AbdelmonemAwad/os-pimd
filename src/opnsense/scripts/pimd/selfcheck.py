@@ -1,0 +1,68 @@
+#!/usr/local/bin/python3
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+"""PIM Multicast's self-check: what is its own. The common part - when it runs, the contract read on this
+firewall, the firewall hook's dry run, the safe mode, the record - is selfcheck_core.py, written here by
+os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json (os-xgs-npu's docs/selfcheck.md).
+
+    selfcheck.py [--after boot|update|install|recheck] [--wait] [--status]
+
+THE PART. "rules": the passes plugins.inc.d/pimd.inc registers - PIM from the neighbours and to this firewall,
+IGMP from the hosts, each on one of the interfaces pimd runs on. A pass whose interface OPNsense dropped is a
+pass on every interface - PIM let in from the internet. Off, the hook registers none: pimd still runs, and what
+reaches it is what the owner's rules let in.
+
+ITS CHECKS, beside the common ones (opnsense-rules, rules-render):
+  judge_rules   IGMP's passes written with allow-opts: IGMP carries the router alert option, and pf drops a
+                packet with options unless its rule allows them - the hosts' reports would never reach pimd
+  pimd          the package's pimd and pimctl, which the service and the Status tab run: a warning
+
+Never fails its caller: prints one JSON object and exits 0 (selfcheck_core.main()).
+"""
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import selfcheck_core as core                                            # noqa: E402
+
+CONFIG = '/conf/config.xml'
+MARKER = '# PIM Multicast: '
+PACKAGE = ('/usr/local/sbin/pimd', '/usr/local/sbin/pimctl', '/usr/local/etc/rc.d/pimd')
+
+
+def judge_rules(rules, dry):
+    out = []
+    for rule in rules:
+        conf = rule.get('conf') or {}
+        lines = [line for line in str(rule.get('text') or '').splitlines() if line and not line.lstrip().startswith('#')]
+        if conf.get('allowopts') and lines and not all('allow-opts' in line for line in lines):
+            out.append('%s: written without allow-opts' % (conf.get('descr') or '?'))
+    return out
+
+
+@core.check('pimd', None)
+def pimd():
+    missing = [path for path in PACKAGE if not os.path.exists(path)]
+    return 'the package\'s files not there: %s' % ', '.join(missing) if missing and in_use().get('rules') else ''
+
+
+def in_use():
+    try:
+        root = ET.parse(CONFIG).getroot()
+    except (OSError, ET.ParseError):
+        return {}
+    return {'rules': (root.findtext('OPNsense/Pimd/general/enabled') or '0').strip() == '1'}
+
+
+def switch(part, now_off):
+    if part == 'rules':
+        core.run([core.CONFIGCTL, 'filter', 'reload', 'skip_alias'], timeout=300)
+
+
+def residue(part):
+    return part == 'rules' and core.rules_debug_has(MARKER)
+
+
+if __name__ == '__main__':
+    sys.exit(core.main(sys.argv[1:], sys.modules[__name__]))
