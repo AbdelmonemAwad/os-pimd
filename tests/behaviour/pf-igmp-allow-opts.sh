@@ -109,6 +109,9 @@ test)
 	# with allow-opts, as pimd.inc writes IGMP's
 	printf 'set skip on lo0\nblock all\npass in quick on %sb inet proto igmp from any to 224.0.0.0/4 keep state allow-opts\n' "${L}" |
 	    jexec ${JR} pfctl -q -f - || broken "the router's pf rules, with allow-opts"
+	# a state the first join made would take the second's reports past the new rule, uncounted by it:
+	# where pf passed them without allow-opts, it kept one - so the states go, and the counters
+	jexec ${JR} pfctl -q -F states 2> /dev/null || broken "pfctl -F states in the router"
 	jexec ${JR} pfctl -q -z
 	c=$(optioned)
 	join
