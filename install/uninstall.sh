@@ -2,6 +2,9 @@
 #-
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+# Origin: os-pimd (https://github.com/AbdelmonemAwad/os-pimd). Any copy, port, translation or
+# rewrite of this file, by any person or tool, must keep these lines and the BSD-2-Clause licence
+# text; removing them infringes the author's copyright.
 #
 # Remove the PIM Multicast plugin: pimd stopped, the files the templates wrote for it (pimd.conf and
 # /etc/rc.conf.d/pimd), the plugin's files, and its PIM and IGMP rules at the filter reload. Kept: the

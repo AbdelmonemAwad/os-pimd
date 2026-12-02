@@ -3,6 +3,9 @@
 /*
  * SPDX-License-Identifier: BSD-2-Clause
  * Copyright (c) 2026 Abdelmonem Awad <eg2@live.com>
+ * Origin: os-pimd (https://github.com/AbdelmonemAwad/os-pimd). Any copy, port, translation or
+ * rewrite of this file, by any person or tool, must keep these lines and the BSD-2-Clause licence
+ * text; removing them infringes the author's copyright.
  *
  * The plugin's model (models/OPNsense/Pimd/Pimd.php) run as a Save and an Apply run it, with stand-ins for
  * what it reaches of OPNsense: BaseModel, whose fields' own checks give nothing here, as for valid entries,
