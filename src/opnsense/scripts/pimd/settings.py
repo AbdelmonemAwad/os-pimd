@@ -44,6 +44,7 @@ def read(path=CONFIG):
 def main(argv):
     if argv[1:2] != ['enabled']:
         print('usage: settings.py enabled', file=sys.stderr)
+        print('settings.py, from os-pimd (https://github.com/AbdelmonemAwad/os-pimd)', file=sys.stderr)
         return 2
     print(json.dumps(read()))
     return 0
