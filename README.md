@@ -15,7 +15,7 @@
 > install only this project's signed releases. Full notice: [npuforge.org/notice](https://npuforge.org/notice/).
 
 <p align="center">
-  <img alt="status: written, not released" src="https://img.shields.io/badge/status-written%2C%20not%20released-lightgrey.svg?style=flat-square">
+  <a href="https://github.com/AbdelmonemAwad/os-pimd/releases/latest"><img alt="the newest release" src="https://img.shields.io/github/v/release/AbdelmonemAwad/os-pimd?sort=semver&amp;style=flat-square&amp;label=release&amp;color=8250df"></a>
   <a href="https://github.com/AbdelmonemAwad/os-pimd/actions/workflows/checks.yml"><img alt="checks on main" src="https://img.shields.io/github/actions/workflow/status/AbdelmonemAwad/os-pimd/checks.yml?branch=main&amp;style=flat-square&amp;label=checks"></a>
   <a href="LICENSE"><img alt="licence: BSD-2-Clause" src="https://img.shields.io/badge/licence-BSD--2--Clause-blue.svg?style=flat-square"></a>
   <a href="#what-is-tested"><img alt="OPNsense 26.7" src="https://img.shields.io/badge/OPNsense-26.7-d94f00.svg?style=flat-square"></a>
@@ -31,7 +31,7 @@ A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks th
 > PIM-SM Multicast Routing as a plugin of its own. No code has been written or moved into it, and there is no
 > release.~~
 >
-> **Written, not released (2026-11-22).** The first part is here: a page that chooses the interfaces pimd
+> ~~**Written, not released (2026-11-22).**~~ **1.0.0, the first release (2026-12-02).** The first part is here: a page that chooses the interfaces pimd
 > runs on, each with its TTL threshold, and the rendezvous point; pimd.conf written from a template; pimd
 > run by configd as one of the firewall's services; its neighbours, routes, rendezvous points and groups
 > in the Status tab. Off by default. ~~It has not run on an appliance yet.~~ It has run on two lab
@@ -96,7 +96,8 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   lab VMs.
 - **the page in a browser** - not opened yet, in either theme or language, and no photo of it: it waits
   on the sitting at which the pages' photos are taken. What the page reads was read through its API.
-- **an update from a release** - there is no release yet. In the lab, at the earlier code, `check`
+- **an update from a release** - ~~there is no release yet~~ 1.0.0 is the first release, and none has come
+  after it to update to. In the lab, at the earlier code, `check`
   refused (no signed release); a check now says that no release is published yet (status `none`), not a
   failure. The reporter waits on the relay's GitHub App being installed for this repository.
 
@@ -272,8 +273,9 @@ Not tested: a plain OPNsense, the page in a browser and an update from a release
 
 ## Installation
 
-It is not in the OPNsense plugin repository, so there is no `pkg install os-pimd`, and there is no
-release yet.
+It is not in the OPNsense plugin repository, so there is no `pkg install os-pimd`. ~~There is no
+release yet.~~ Its releases, each with its package, are under
+[Releases](https://github.com/AbdelmonemAwad/os-pimd/releases).
 
 **From a checkout** of this repository, on the firewall, as root:
 
@@ -292,7 +294,7 @@ config.xml are kept.
 the filter without its rules, and removes the package `pimd` when the installer installed it and nothing
 else needs it. The settings stay in config.xml.
 
-**From a package**, once there is a release: `tools/make-package.sh` builds it on a firewall, and
+**From a package**, ~~once there is a release~~ attached to each release: `tools/make-package.sh` builds it on a firewall, and
 `release.yml` in a FreeBSD virtual machine for each release, as os-blocklists does; the package depends on
 `pimd`.
 
@@ -302,8 +304,9 @@ As os-blocklists: taken by hand, to this repository's **releases** - from **XGS:
 *Plugins* tab, where an os-xgs-npu that lists this plugin is installed, or by running
 `/usr/local/opnsense/scripts/pimd/self-update.py` (`check` to ask). A release is installed only as its
 owner signed it (`release.json` and its Ed25519 signature, the public key in `release-keys/`), only
-forward, by the `install/install.sh` it carries. No cron entry runs it. Until the first release is
-published, a check says "no release is published yet" (status `none`), not a failure.
+forward, by the `install/install.sh` it carries. No cron entry runs it. ~~Until the first release is
+published,~~ Where no release is published, a check says "no release is published yet" (status `none`),
+not a failure.
 
 ## Where it fits
 
