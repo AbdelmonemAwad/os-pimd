@@ -10,7 +10,7 @@
 # lines, or presenting such a work without them, infringes the author's copyright.
 #
 PLUGIN_NAME=		pimd
-PLUGIN_VERSION=		1.0.1
+PLUGIN_VERSION=		1.0.2
 PLUGIN_COMMENT=		PIM-SM multicast routing by pimd, set from a page
 PLUGIN_DEPENDS=		pimd
 PLUGIN_MAINTAINER=	eg2@live.com
