@@ -99,10 +99,15 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   lab VMs.
 - **the page in a browser** - not opened yet, in either theme or language, and no photo of it: it waits
   on the sitting at which the pages' photos are taken. What the page reads was read through its API.
-- **an update from a release** - ~~there is no release yet~~ 1.0.0 is the first release, and none has come
-  after it to update to. In the lab, at the earlier code, `check`
-  refused (no signed release); a check now says that no release is published yet (status `none`), not a
-  failure. The reporter waits on the relay's GitHub App being installed for this repository.
+- **an update from a release** - 1.0.0 was the first release, and 1.0.1 to 1.0.3 have followed it;
+  os-xgs-npu lists this plugin on its *Plugins* tab since 0.2.0-alpha.2. The update to 1.0.2 ran on
+  the second XGS 3300 on 2026-12-21 through that tab's own runner, `plugins.py update os-pimd`, called
+  from a shell - one of the seven plugins updated there that evening, of which
+  [os-xgs-npu#1409](https://github.com/AbdelmonemAwad/os-xgs-npu/issues/1409) names the other six.
+  From the page's Update button, and with its `self-update.py`, it was not tried. In the lab,
+  at the earlier code, `check` refused (no signed release); where no release is published, a check
+  says so (status `none`), not a failure. The reporter waits on the relay's GitHub App being installed
+  for this repository.
 
 ## What is tested
 
