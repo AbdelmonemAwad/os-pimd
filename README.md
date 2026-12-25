@@ -30,18 +30,14 @@
 
 A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks that need multicast routing beyond an IGMP proxy.
 
-> ~~**Planned - nothing here runs yet.** This repository was opened on 2026-11-16 to hold
-> PIM-SM Multicast Routing as a plugin of its own. No code has been written or moved into it, and there is no
-> release.~~
->
-> ~~**Written, not released (2026-11-22).**~~ **1.0.0, the first release (2026-12-02).** The first part is here: a page that chooses the interfaces pimd
-> runs on, each with its TTL threshold, and the rendezvous point; pimd.conf written from a template; pimd
-> run by configd as one of the firewall's services; its neighbours, routes, rendezvous points and groups
-> in the Status tab. Off by default. ~~It has not run on an appliance yet.~~ It has run on two lab
+> **1.0.3, the latest release (2026-12-22); 1.0.0 was the first (2026-12-02).** The first part is here:
+> a page that chooses the interfaces pimd runs on, each with its TTL threshold, and the rendezvous point;
+> pimd.conf written from a template; pimd run by configd as one of the firewall's services; its
+> neighbours, routes, rendezvous points and groups in the Status tab. Off by default. It has run on two lab
 > appliances, the second XGS 3300 and the XGS 136, from 2026-11-22 to 2026-11-30: what ran there, and
 > what did not, is under [What is tested](#what-is-tested).
 
-<p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#licence">Licence</a></p>
+<p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#self-check">Self-check</a> &middot; <a href="#licence">Licence</a></p>
 
 ## What it does
 
@@ -104,15 +100,15 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   the second XGS 3300 on 2026-12-21 through that tab's own runner, `plugins.py update os-pimd`, called
   from a shell - one of the seven plugins updated there that evening, of which
   [os-xgs-npu#1409](https://github.com/AbdelmonemAwad/os-xgs-npu/issues/1409) names the other six.
-  From the page's Update button, and with its `self-update.py`, it was not tried. In the lab,
-  at the earlier code, `check` refused (no signed release); where no release is published, a check
-  says so (status `none`), not a failure. The reporter waits on the relay's GitHub App being installed
-  for this repository.
+  That runner runs the plugin's own `self-update.py`; from the page's Update button, and with
+  `self-update.py` run by hand, it was not tried. In the lab, at the earlier code, `check` refused (no
+  signed release); where no release is published, a check says so (status `none`), not a failure.
+- **a report through os-xgs-npu's problem reporter** - none has come to this repository from an appliance yet.
 
 ## What is tested
 
-From this branch, away from an appliance (last run on 2026-11-30) - the checks, run under Python 3.14,
-PHP 8.5 and node:
+From main, away from an appliance (last run in the repository's checks on 2026-12-23, at 6f291c2) - the
+checks, run under Python 3.14, PHP 8.5 and node:
 
 - **the templates** - `tools/test-template.py`, 20 checks, Jinja2 as configd renders it with a stand-in of
   OPNsense's template helpers: `+TARGETS`, off writing nothing but the header and NO, `no phyint` first,
@@ -151,15 +147,22 @@ PHP 8.5 and node:
   that does not stop;
 - **the self-update** - `tools/test-self-update.py`, 67 checks, as os-blocklists has it, and a repository
   with no release said as none, not as a failure;
-- **the strings** - `tools/check-strings.py`: each of the 100 strings the GUI shows is in `source.json`;
-  all 100 have their Arabic in opnsense-arabic;
+- **self-check** - `tools/test-selfcheck-core.py`, 91 checks, the common part os-xgs-npu's kit
+  writes, and `tools/test-selfcheck.py`, 14 checks, this plugin's own: the six rules and the dry run's
+  samples as OPNsense 26.7's own classes write them judged sound, each pass on its interface and IGMP's
+  with allow-opts, an interface or allow-opts dropped found, the part in use exactly while the plugin is
+  on, and the hook registering no rule while the part is off;
+- **the strings** - `tools/check-strings.py`: each of the 102 strings the GUI shows is in `source.json`;
+  all 102 have their Arabic in opnsense-arabic;
 - **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
-  `py_compile` and pyflakes, `sh -n`, XML and JSON, nothing private, no Arabic in the code, the copyright
-  line; and, by hand, the page kit (kit).
+  `py_compile` and pyflakes, `sh -n`, XML and JSON, nothing private, no Arabic in the code, every source
+  file's SPDX, copyright and origin lines, `contract.json` against OPNsense's core, the self-check kit's
+  files as os-xgs-npu's generator writes them; and, by hand, the page kit (kit).
 
 **On two lab appliances** - the second XGS 3300 and the XGS 136, OPNsense 26.7.9_1 with os-xgs-npu (its
 main of 2026-11-21 on 2026-11-22, its release 0.2.0-alpha.1.3 after it). Each time installed as an owner
-would, from a `git archive` of this branch and `install/install.sh` on a box without the plugin; the
+would, from a `git archive` of the first part's branch
+([#1](https://github.com/AbdelmonemAwad/os-pimd/pull/1), which became 1.0.0) and `install/install.sh` on a box without the plugin; the
 settings set through the page's own controllers; the stream sent at TTL 8 to 239.1.1.1, UDP; each box
 put back as it was found at the end. Times are UTC.
 
@@ -226,7 +229,7 @@ On the second XGS 3300, 2026-11-30, at that fix: an Apply switching the plugin o
 after the installation, after a refused Apply, after a Stop from Services (pimd gone in 4 s) and with
 pimd running; `configctl pimd stop` with nothing running: OK.
 
-On the XGS 136, 2026-11-30, at 51f3cbc (the fix; this branch's tip differs from it in this README, the
+On the XGS 136, 2026-11-30, at 51f3cbc (the fix; that branch's last tip differs from it in this README, the
 page's note on the fast path with its string, three comments, the run of OPNsense's migrations in
 `install.sh` and the answer before the first release in `self-update.py`, each with its test), installed
 over 0849899 as an owner updates, 34 of 34 files as in the archive:
@@ -276,14 +279,20 @@ the receiver a FreeBSD host on the second XGS 3300's LAN; no route, rule or tunn
   os-xgs-npu's `verify.sh` after it: 15 passed, 0 failed, 1 worth a look on the XGS 136; 10 passed, 0
   failed, 1 worth a look on the second XGS 3300.
 
-Not tested: a plain OPNsense, the page in a browser and an update from a release - see
-[Not yet, and why](#not-yet-and-why).
+Each release after the first was tried before it was published, as its notes say: 1.0.1, installed from
+its pull request on the XGS 136 and the second XGS 3300 on 2026-12-06, the self-check counting 7/7 before
+and after on both; 1.0.2's `selfcheck_core.py` in place of the installed one on the second XGS 3300 on
+2026-12-21, a configd stopped for 10 seconds waited out and the self-check 7/7; 1.0.3, installed from its
+pull request on the second XGS 3300 on 2026-12-22, with cron stopped while three of its jobs' children
+ran, cron said not running after 61 seconds of looking again, and 7/7 with cron started again.
+
+Not tested: a plain OPNsense, the page in a browser, and an update from the page's Update button or by
+`self-update.py` run by hand - see [Not yet, and why](#not-yet-and-why).
 
 ## Installation
 
-It is not in the OPNsense plugin repository, so there is no `pkg install os-pimd`. ~~There is no
-release yet.~~ Its releases, each with its package, are under
-[Releases](https://github.com/AbdelmonemAwad/os-pimd/releases).
+It is not in the OPNsense plugin repository, so there is no `pkg install os-pimd`. Its releases, each
+with its package, are under [Releases](https://github.com/AbdelmonemAwad/os-pimd/releases).
 
 **From a checkout** of this repository, on the firewall, as root:
 
@@ -302,19 +311,18 @@ config.xml are kept.
 the filter without its rules, and removes the package `pimd` when the installer installed it and nothing
 else needs it. The settings stay in config.xml.
 
-**From a package**, ~~once there is a release~~ attached to each release: `tools/make-package.sh` builds it on a firewall, and
+**From a package**, attached to each release: `tools/make-package.sh` builds it on a firewall, and
 `release.yml` in a FreeBSD virtual machine for each release, as os-blocklists does; the package depends on
 `pimd`.
 
 ## Updates
 
 As os-blocklists: taken by hand, to this repository's **releases** - from **XGS: Updates**, its
-*Plugins* tab, where an os-xgs-npu that lists this plugin is installed, or by running
-`/usr/local/opnsense/scripts/pimd/self-update.py` (`check` to ask). A release is installed only as
+*Plugins* tab, where an os-xgs-npu that lists this plugin is installed (0.2.0-alpha.2 or later), or by
+running `/usr/local/opnsense/scripts/pimd/self-update.py` (`check` to ask). A release is installed only as
 signed with the project's release key (`release.json` and its Ed25519 signature, the public key in
-`release-keys/`), only forward, by the `install/install.sh` it carries. No cron entry runs it. ~~Until
-the first release is published,~~ Where no release is published, a check says "no release is published
-yet" (status `none`), not a failure.
+`release-keys/`), only forward, by the `install/install.sh` it carries. No cron entry runs it. Where
+no release is published, a check says "no release is published yet" (status `none`), not a failure.
 
 ## Where it fits
 
