@@ -76,6 +76,14 @@
         }
         /* KIT-JS-END */
 
+        /* a part the self-check has switched off (selfcheck.py), or whose switch is not done yet: said above the tabs,
+           whichever is open */
+        function say_held(target, part, how) {
+            $(target).text(!how ? '' : plain(part) + ': ' + plain(how === 'late' ?
+                "{{ lang._('not yet switched off, or on again, by the self-check: something it relies on in OPNsense changed. It is tried every hour, and at the next boot or update; until then it may be as it was.') }}" :
+                "{{ lang._('switched off by the self-check: something it relies on in OPNsense changed. It is switched on again when a later check passes: every hour, and at the next boot or update.') }}")).toggle(!!how);
+        }
+
         /* an interface as the page names it: OPNsense's description, with pimd's device name beside it */
         function iface(row) {
             return row.interface_descr ? row.interface_descr + ' (' + row.interface + ')' : row.interface;
@@ -141,6 +149,7 @@
            it uses - from its own table, the settings' while it has none yet. */
         function draw(data, settings) {
             const $cards = $('#pm-cards').empty();
+            say_held('#pm-held', "{{ lang._('PIM and IGMP rules') }}", data && data.selfcheck);
             if (!data || data.status !== 'ok') {
                 $cards.append(card('bad', 'fa-share-alt', "{{ lang._('PIM Multicast') }}", "{{ lang._('Status could not be read.') }}",
                     why(data)));
@@ -283,6 +292,7 @@
     <span id="pm-off" style="display: none;">{{ lang._('PIM Multicast is off: pimd does not run and no multicast is routed.') }}</span>
 </div>
 
+<div id="pm-held" class="alert alert-warning" role="alert" style="display: none; margin: 0 0 10px;"></div>
 <ul class="nav nav-tabs" data-tabs="tabs" id="maintabs">
     <li class="active"><a data-toggle="tab" href="#status">{{ lang._('Status') }}</a></li>
     <li><a data-toggle="tab" href="#interfaces">{{ lang._('Interfaces') }}</a></li>

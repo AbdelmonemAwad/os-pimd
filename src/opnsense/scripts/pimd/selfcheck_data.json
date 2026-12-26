@@ -219,7 +219,7 @@
   },
   {
    "entry": "filter reload skip_alias",
-   "part": "rules",
+   "part": null,
    "section": "configd"
   },
   {

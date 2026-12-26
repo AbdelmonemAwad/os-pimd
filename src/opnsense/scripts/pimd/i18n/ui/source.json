@@ -64,6 +64,7 @@
  "Services: PIM Multicast",
  "Settings",
  "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switched off until a later check passes: %2$s. The rest of %1$s works.",
+ "Something %1$s relies on in OPNsense changed, found by its check at boot or after an update. Switching this off, or on again, is not done yet and is tried every hour: %2$s. The system log says why.",
  "Source",
  "State",
  "Status",
@@ -86,6 +87,7 @@
  "groups joined on the interfaces",
  "interfaces",
  "not running",
+ "not yet switched off, or on again, by the self-check: something it relies on in OPNsense changed. It is tried every hour, and at the next boot or update; until then it may be as it was.",
  "nothing is routed",
  "off",
  "os-xgs-npu is installed: its fast path leaves a routed multicast stream to the host.",
@@ -100,5 +102,6 @@
  "pimd knows none yet",
  "pimd runs on no interface yet.",
  "pimd runs on these interfaces only, two at least. The plugin passes PIM and IGMP in on them with rules of its own; the stream itself needs a pass rule of yours on its source's interface, as any traffic through the firewall.",
- "running"
+ "running",
+ "switched off by the self-check: something it relies on in OPNsense changed. It is switched on again when a later check passes: every hour, and at the next boot or update."
 ]

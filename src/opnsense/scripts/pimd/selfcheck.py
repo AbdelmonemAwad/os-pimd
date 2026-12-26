@@ -17,7 +17,8 @@ os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json (os-xgs-npu's docs/
 THE PART. "rules": the passes plugins.inc.d/pimd.inc registers - PIM from the neighbours and to this firewall,
 IGMP from the hosts, each on one of the interfaces pimd runs on. A pass whose interface OPNsense dropped is a
 pass on every interface - PIM let in from the internet. Off, the hook registers none: pimd still runs, and what
-reaches it is what the owner's rules let in.
+reaches it is what the owner's rules let in. Only what the rules in place rest on switches them off; what an Apply
+alone uses - the action that reloads the filter - is a warning.
 
 ITS CHECKS, beside the common ones (opnsense-rules, rules-render):
   judge_rules   IGMP's passes written with allow-opts: IGMP carries the router alert option, and pf drops a
@@ -28,12 +29,10 @@ Never fails its caller: prints one JSON object and exits 0 (selfcheck_core.main(
 """
 import os
 import sys
-import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import selfcheck_core as core                                            # noqa: E402
 
-CONFIG = '/conf/config.xml'
 MARKER = '# PIM Multicast: '
 PACKAGE = ('/usr/local/sbin/pimd', '/usr/local/sbin/pimctl', '/usr/local/etc/rc.d/pimd')
 
@@ -55,16 +54,13 @@ def pimd():
 
 
 def in_use():
-    try:
-        root = ET.parse(CONFIG).getroot()
-    except (OSError, ET.ParseError):
-        return {}
-    return {'rules': (root.findtext('OPNsense/Pimd/general/enabled') or '0').strip() == '1'}
+    return {'rules': (core.config().findtext('OPNsense/Pimd/general/enabled') or '0').strip() == '1'}
 
 
 def switch(part, now_off):
+    """The filter reloaded: the hook reads the record."""
     if part == 'rules':
-        core.run([core.CONFIGCTL, 'filter', 'reload', 'skip_alias'], timeout=300)
+        core.configctl('filter', 'reload', 'skip_alias')
 
 
 def residue(part):

@@ -11,7 +11,8 @@
 # lines, or presenting such a work without them, infringes the author's copyright.
 #
 # Remove the PIM Multicast plugin: pimd stopped, the files the templates wrote for it (pimd.conf and
-# /etc/rc.conf.d/pimd), the plugin's files, and its PIM and IGMP rules at the filter reload. Kept: the
+# /etc/rc.conf.d/pimd), the plugin's files, its self-check's record in /var/db/os-pimd, and its PIM and
+# IGMP rules at the filter reload. Kept: the
 # settings in config.xml, and the package pimd unless install/install.sh installed it and no other
 # package needs it.
 
@@ -45,6 +46,8 @@ rmdir /usr/local/opnsense/mvc/app/models/OPNsense/Pimd/Menu 2>/dev/null || true
 rm -rf /usr/local/opnsense/mvc/app/models/OPNsense/Pimd
 rm -rf /usr/local/opnsense/mvc/app/controllers/OPNsense/Pimd
 rm -rf /usr/local/opnsense/mvc/app/views/OPNsense/Pimd
+# the self-check's record
+rm -rf /var/db/os-pimd
 service configd restart > /dev/null
 # PHP keeps them in its own temporary directory on 26.7 (/var/lib/php/tmp); /tmp is where they were
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \

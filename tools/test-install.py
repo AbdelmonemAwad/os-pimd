@@ -11,8 +11,8 @@
 """The installer, the removal, the package's three scripts and place-menu.sh, run in a temporary root.
 
 As os-quota's test: the scripts are run with sh from a copy of the repository in which their absolute
-paths are moved into the temporary root - /usr/local, PHP's /var/lib/php/tmp, the caches in /tmp,
-/conf/config.xml, /etc/rc.conf.d/pimd - and stand-ins answer for what only a firewall has: service,
+paths are moved into the temporary root - /usr/local, /var/db/os-pimd, PHP's /var/lib/php/tmp, the caches
+in /tmp, /conf/config.xml, /etc/rc.conf.d/pimd - and stand-ins answer for what only a firewall has: service,
 configctl, pkg, OPNsense's run_migrations.php and the package pimd's rc script, each writing down how it
 was called. Two things FreeBSD does otherwise are bridged in the copy: BSD's `cp -R dir/` copies what dir
 holds, written `dir/.` for GNU's cp; BSD's `mktemp -t prefix` takes a prefix, which a stand-in gives GNU's
@@ -26,7 +26,8 @@ post-install; the page's Apply done in its order - pimd stopped, the filter, the
 only with settings Apply starts it with (two interfaces, and a candidate's interface one of them), said
 stopped when on with others;
 the removal stopping pimd before anything goes, taking the files the templates wrote, nothing of the
-plugin left, the filter reloaded without the hook, and the package pimd removed only when the installer
+plugin left - its self-check's record included - the filter reloaded without the hook, and the package
+pimd removed only when the installer
 installed it and nothing else needs it; nothing done by the old package's pre-deinstall in an upgrade;
 every configd action the scripts, the hook and the page's API ask for in the plugin's actions file; and the
 stop action OK with nothing to stop and an error with a pimd that does not stop.
@@ -51,6 +52,7 @@ RC = '/usr/local/etc/rc.d/pimd'                      # the package pimd's, not t
 RCCONF = '/etc/rc.conf.d/pimd'
 CONF = '/usr/local/etc/pimd.conf'
 MARK = '/usr/local/share/os-pimd/pimd-installed'
+RECORD = '/var/db/os-pimd/selfcheck.json'            # the self-check's
 MIGRATIONS = '/usr/local/opnsense/mvc/script/run_migrations.php'
 MODEL = '/usr/local/opnsense/mvc/app/models/OPNsense/Pimd/Pimd.xml'
 CACHES = ['/var/lib/php/tmp/opnsense_menu_cache.xml', '/var/lib/php/tmp/opnsense_acl_cache.json',
@@ -105,7 +107,8 @@ class Box:
             path = os.path.join(self.repo, script)
             text = open(path, encoding='utf-8').read()
             # a path where one starts, not one inside another (/var/lib/php/tmp/ holds /tmp/ too)
-            text = re.sub(r'(?<![\w/.-])(/usr/local/|/var/lib/php/tmp/|/tmp/opnsense_|/conf/config\.xml|/etc/rc\.conf\.d/)',
+            text = re.sub(r'(?<![\w/.-])(/usr/local/|/var/lib/php/tmp/|/tmp/opnsense_|/conf/config\.xml|/etc/rc\.conf\.d/'
+                          r'|/var/db/os-pimd)',
                           lambda m: self.fake + m.group(1), text)
             text = text.replace('cp -R "${HERE}/src/" ', 'cp -R "${HERE}/src/." ')
             with open(path, 'w', encoding='utf-8', newline='\n') as handle:
@@ -304,13 +307,15 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # uninstall.sh: pimd stopped first, the templates' files, the plugin's, the package as the installer's
     box.templates()
+    box.write(box.fake + RECORD, '{}')
     os.makedirs(box.fake + '/usr/local/opnsense/scripts/pimd/__pycache__', exist_ok=True)
     box.forget()
     rc, out = box.run('install/uninstall.sh')
     calls = box.called()
     check('uninstall.sh: pimd stopped first, onestop, while its configuration is there', calls[:1],
           ['rc.d/pimd onestop conf=yes'])
-    check('uninstall.sh: nothing of the plugin left - files, the templates\' pimd.conf and switch', box.plugin_files(), [])
+    check('uninstall.sh: nothing of the plugin left - files, the templates\' pimd.conf and switch, the self-check\'s record',
+          box.plugin_files(), [])
     check('uninstall.sh: then configd and the filter, without the hook',
           [c for c in calls if c.startswith(('service', 'configctl'))],
           ['service configd restart', 'configctl filter reload skip_alias hook=no'])
@@ -376,9 +381,11 @@ with tempfile.TemporaryDirectory() as tmp:
     box.write(box.fake + '/usr/local/opnsense/scripts/pimd/__pycache__/status.cpython-311.pyc', 'x')
     for path in source_files():
         os.remove(box.fake + path)
+    box.write(box.fake + RECORD, '{}')
     box.forget()
     rc, out = box.run('pkg/post-deinstall.sh')
-    check('post-deinstall.sh: nothing of the plugin left - the menu file, Python\'s caches, pimd.conf and the switch',
+    check('post-deinstall.sh: nothing of the plugin left - the menu file, Python\'s caches, pimd.conf and the switch, '
+          'the self-check\'s record',
           box.plugin_files(), [])
     check('post-deinstall.sh: configd and the filter', box.called('service') + box.called('configctl'),
           ['service configd restart', 'configctl filter reload skip_alias hook=no'])
