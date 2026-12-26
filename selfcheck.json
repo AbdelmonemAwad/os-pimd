@@ -10,13 +10,13 @@
   "rules": {
    "name": "the PIM and IGMP rules",
    "label": "PIM and IGMP rules",
-   "off": "No pass rule for PIM and IGMP is registered: pimd still runs, and what reaches it is what the owner's rules let in.",
-   "looks": "The rules as OPNsense's own classes write them (each a quick pass for PIM or IGMP on its own interface, IGMP's with allow-opts), and the firewall classes and configd actions they use."
+   "off": "No pass rule for PIM and IGMP is registered: pimd still runs, and what reaches it is what the owner's rules let in. The page says so above its tabs.",
+   "looks": "The rules as OPNsense's own classes write them (each a quick pass for PIM or IGMP on its own interface, IGMP's with allow-opts), and the firewall class they are registered with."
   }
  },
+ "warnings": "Also looked at, each a warning in the system log that switches nothing off: what an Apply uses of OPNsense's,\nthe filter's reload among it, and while PIM is on the package's `pimd` and `pimctl` (`pimd`), which the service and\nthe Status tab run.",
  "contract": {
-  "classes:OPNsense\\Firewall\\Plugin": "rules",
-  "configd:filter reload skip_alias": "rules"
+  "classes:OPNsense\\Firewall\\Plugin": "rules"
  },
  "skip": [
   "files:/usr/local/opnsense/mvc/app/views/layout_partials/base_dialog.volt",

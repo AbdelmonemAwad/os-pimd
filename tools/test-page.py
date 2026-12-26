@@ -19,6 +19,7 @@ reaches the page through .html().
 
     python3 tools/test-page.py"""
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -137,6 +138,34 @@ with tempfile.TemporaryDirectory() as tmp:
     done = subprocess.run([node, path], capture_output=True, text=True)
     check('the Interfaces grid\'s empty line: none, a search, a row added, the last deleted, a failed call',
           done.stdout.strip(), '[[true,false,false,true,false],"none yet"]')
+
+# say_held, run the same way: what the self-check has switched off, above the tabs and only then
+part = js.split('function say_held', 1)[1].split('\n        }\n', 1)[0]
+driver = r"""
+const shown = {};
+function plain(v) { return v === null || v === undefined ? '' : String(v); }
+function $(target) { return {text: function (t) { shown.text = t; return this; }, toggle: function (v) { shown.on = v; return this; }}; }
+function say_held""" + part + r"""
+}
+const out = [];
+['off', 'late', null, undefined].forEach(function (how) {
+    say_held('#x', 'PIM and IGMP rules', how);
+    out.push([shown.on, shown.text.slice(0, 61)]);
+});
+console.log(JSON.stringify(out));
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = os.path.join(tmp, 'held.js')
+    with open(path, 'w', encoding='utf-8') as handle:
+        handle.write(driver)
+    done = subprocess.run([node, path], capture_output=True, text=True)
+    check('the rules switched off by the self-check, the switch not done yet, on: said, said in other words, not said',
+          json.loads(done.stdout or 'null'), [[True, 'PIM and IGMP rules: switched off by the self-check: something'],
+                                              [True, 'PIM and IGMP rules: not yet switched off, or on again, by the'],
+                                              [False, ''], [False, '']])
+check('... by the status the page reads, above the tabs',
+      ("say_held('#pm-held', \"PIM and IGMP rules\", data && data.selfcheck);" in js,
+       0 < markup.find('id="pm-held"') < markup.find('id="maintabs"')), (True, True))
 
 print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)
 sys.exit(1 if failures else 0)

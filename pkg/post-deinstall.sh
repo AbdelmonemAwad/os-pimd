@@ -36,8 +36,9 @@ rm -f /usr/local/opnsense/mvc/app/models/OPNsense/Pimd/Menu/Menu.xml
 rmdir /usr/local/opnsense/mvc/app/models/OPNsense/Pimd/Menu /usr/local/opnsense/mvc/app/models/OPNsense/Pimd 2>/dev/null || true
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /tmp/opnsense_menu_cache.xml
 
-# Nor what Python compiles beside a script it imports, which would keep the scripts' directory.
-rm -rf /usr/local/opnsense/scripts/pimd/__pycache__
+# Nor what Python compiles beside a script it imports, which would keep the scripts' directory; nor the
+# self-check's record.
+rm -rf /usr/local/opnsense/scripts/pimd/__pycache__ /var/db/os-pimd
 if [ -d /usr/local/opnsense/scripts/pimd ]; then
 	find /usr/local/opnsense/scripts/pimd -depth -type d -empty -delete 2> /dev/null || true
 fi

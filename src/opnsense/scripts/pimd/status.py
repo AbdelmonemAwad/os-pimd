@@ -47,6 +47,9 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safemode                                                          # noqa: E402
+
 PIMCTL = '/usr/local/sbin/pimctl'
 SOCKET = '/var/run/pimd.sock'
 CONFIG = '/conf/config.xml'
@@ -128,10 +131,16 @@ def rows(answer, key, columns, names):
     return out
 
 
+def switched(part):
+    """What the page says of a part of the plugin (safemode.py): 'off' while the self-check has it switched off, 'late'
+    while switching it, off or on again, is not done yet; None while it is on."""
+    return 'late' if safemode.late(part) else 'off' if safemode.off(part) else None
+
+
 def status(pimctl=PIMCTL, socket=SOCKET, config=CONFIG, xgs_menu=XGS_MENU):
     on, names = settings(config)
     result = {'status': 'ok', 'enabled': on, 'project': os.path.exists(xgs_menu), 'running': False,
-              'error': None, 'detail': '', 'summary': {}}
+              'error': None, 'detail': '', 'summary': {}, 'selfcheck': switched('rules') if on else None}
     for name, _, _, _ in TABLES:
         result[name] = []
     if not os.path.exists(socket):

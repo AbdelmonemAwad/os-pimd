@@ -117,11 +117,11 @@ checks, run under Python 3.14, PHP 8.5 and node:
   prefix - the prefix on a line of its own, as pimd 3.4.0 reads it - the switch YES with two interfaces
   and NO with one, with one twice, or with one switched off, YES for a candidate on one of them and NO for
   one whose interface is not switched on or not given;
-- **the Status tab's script** - `tools/test-status.py`, 20 checks, with a stand-in `pimctl` answering as
+- **the Status tab's script** - `tools/test-status.py`, 21 checks, with a stand-in `pimctl` answering as
   pimd 3.4.0's `-j` does: the five tables, their columns alone, nulls, the interfaces named from a
   `config.xml`, a table refused, an answer that is not JSON or not an object, `pimctl` missing or stuck,
   pimd's socket missing, each failure by its code with pimctl's own words beside it, every code one the
-  page has its own sentence for, the script run as configd runs it;
+  page has its own sentence for, the rules switched off by the self-check, the script run as configd runs it;
 - **the firewall hook** - `tools/test-firewall-hook.py`, 23 checks, os-quota's harness: the rules through
   each OPNsense's own method names (26.7, 26.7.3 to 26.7.8, 27.1), passes for PIM and IGMP on each chosen
   interface alone, IP options on IGMP only, nothing while off or with fewer than two interfaces, a name
@@ -133,8 +133,8 @@ checks, run under Python 3.14, PHP 8.5 and node:
   off, what Apply refuses, and the model's XML in step with the templates;
 - **the page's API** - `tools/test-mvc.php`, 9 checks: Apply as OPNsense's reconfigure with the filter in
   it, refused with its reasons and pimd left stopped, the Status tab's answer;
-- **the page's script** - `tools/test-page.py`, 18 checks: parsed by node, its markup, its tables and its
-  API calls in step;
+- **the page's script** - `tools/test-page.py`, 20 checks: parsed by node, its markup, its tables and its
+  API calls in step, the self-check's line above the tabs;
 - **the installation** - `tools/test-install.py`, 41 checks, the installer, the removal, the package's
   scripts and `place-menu.sh` in a temporary root: every file laid down with its mode and taken away, the
   menu at XGS 69 or under Services, nothing copied with a syntax error, the package `pimd` installed when
@@ -147,13 +147,14 @@ checks, run under Python 3.14, PHP 8.5 and node:
   that does not stop;
 - **the self-update** - `tools/test-self-update.py`, 67 checks, as os-blocklists has it, and a repository
   with no release said as none, not as a failure;
-- **self-check** - `tools/test-selfcheck-core.py`, 91 checks, the common part os-xgs-npu's kit
-  writes, and `tools/test-selfcheck.py`, 14 checks, this plugin's own: the six rules and the dry run's
+- **self-check** - `tools/test-selfcheck-core.py`, 264 checks, the common part os-xgs-npu's kit
+  writes, and `tools/test-selfcheck.py`, 19 checks, this plugin's own: the six rules and the dry run's
   samples as OPNsense 26.7's own classes write them judged sound, each pass on its interface and IGMP's
   with allow-opts, an interface or allow-opts dropped found, the part in use exactly while the plugin is
-  on, and the hook registering no rule while the part is off;
-- **the strings** - `tools/check-strings.py`: each of the 102 strings the GUI shows is in `source.json`;
-  all 102 have their Arabic in opnsense-arabic;
+  on, a filter reload that was not done tried again and then an error, and the hook registering no rule while
+  the part is off;
+- **the strings** - `tools/check-strings.py`: each of the 105 strings the GUI shows is in `source.json`;
+  all 105 have their Arabic in opnsense-arabic;
 - **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
   `py_compile` and pyflakes, `sh -n`, XML and JSON, nothing private, no Arabic in the code, every source
   file's SPDX, copyright and origin lines, `contract.json` against OPNsense's core, the self-check kit's
@@ -307,9 +308,9 @@ model alone, as the package's post-install does, and does what the page's Apply 
 until it is turned on in Settings with two interfaces and applied. Safe to run again: the settings in
 config.xml are kept.
 
-`sh install/uninstall.sh` stops pimd, removes the files the templates wrote and the plugin's own, reloads
-the filter without its rules, and removes the package `pimd` when the installer installed it and nothing
-else needs it. The settings stay in config.xml.
+`sh install/uninstall.sh` stops pimd, removes the files the templates wrote and the plugin's own, with its
+self-check's record, reloads the filter without its rules, and removes the package `pimd` when the
+installer installed it and nothing else needs it. The settings stay in config.xml.
 
 **From a package**, attached to each release: `tools/make-package.sh` builds it on a firewall, and
 `release.yml` in a FreeBSD virtual machine for each release, as os-blocklists does; the package depends on
@@ -336,13 +337,23 @@ At boot, after every update of OPNsense and after every install or update of the
 what it relies on in OPNsense as it is on this firewall now: the files, classes, methods, configd actions and
 templates its `contract.json` names, and what its own checks read (`configctl pimd selfcheck` runs it by
 hand). Where something of a part no longer holds, that part alone is switched off - the rest of the plugin
-and the traffic go on - and OPNsense's status, the bell in its header, names it until a later check passes
-again: within the hour, at the next boot or after the next update. Each part switched off is an error line in
-the system log under `pimd`, which os-xgs-npu's problem reporter sends, keeps or leaves as its owner chose.
+and the traffic go on - and OPNsense's status, the bell in its header, names it, where it is in use, until a
+later check passes again: within the hour, at the next boot or after the next update. Each part in use that is
+switched off is an error line in the system log under `pimd`, which os-xgs-npu's problem reporter sends,
+keeps or leaves as its owner chose.
 
 | Part | Switched off | What it looks at |
 |---|---|---|
-| PIM and IGMP rules | No pass rule for PIM and IGMP is registered: pimd still runs, and what reaches it is what the owner's rules let in. | The rules as OPNsense's own classes write them (each a quick pass for PIM or IGMP on its own interface, IGMP's with allow-opts), and the firewall classes and configd actions they use. |
+| PIM and IGMP rules | No pass rule for PIM and IGMP is registered: pimd still runs, and what reaches it is what the owner's rules let in. The page says so above its tabs. | The rules as OPNsense's own classes write them (each a quick pass for PIM or IGMP on its own interface, IGMP's with allow-opts), and the firewall class they are registered with. |
+
+Also looked at, each a warning in the system log that switches nothing off: what an Apply uses of OPNsense's,
+the filter's reload among it, and while PIM is on the package's `pimd` and `pimctl` (`pimd`), which the service and
+the Status tab run.
+
+What cannot be looked at for a while - a library of PHP's or Python's left out in the middle of an
+update, the firewall short of memory or room - is no failure: every part stays as it is, on or off,
+a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
+with the library still left out, has failed.
 
 The self-checks of all the plugins installed look one after another, never all at once. The record of the
 last one is `/var/db/os-pimd/selfcheck.json`. It cannot see what no file and no command shows - how OPNsense

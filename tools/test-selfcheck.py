@@ -14,7 +14,9 @@ off, with stand-ins and no OPNsense; the common part is tools/test-selfcheck-cor
   - the rules and the dry run's samples as opnsense/core 26.7's own Firewall classes wrote them
     (tools/fixtures/selfcheck-rules-26.7.json): the common judgement and judge_rules() find nothing wrong, each
     on its interface, IGMP's with allow-opts; an interface or allow-opts dropped is found;
-  - in use while the plugin is on; switch() reloads the filter; residue() a rule left;
+  - in use while the plugin is on, and not told where the configuration cannot be read; switch() reloads the
+    filter, and one that was not done is an error; residue() a rule left;
+  - only the class the rules are registered with is a condition of theirs, what an Apply alone uses is not;
   - with PHP: the hook registers no rule while the rules are off, its rules with the record not read, and keeps
     what it caught for the dry run.
 
@@ -59,17 +61,41 @@ config = os.path.join(WORK, 'config.xml')
 for on in ('1', '0'):
     with open(config, 'w') as h:
         h.write('<opnsense><OPNsense><Pimd><general><enabled>%s</enabled></general></Pimd></OPNsense></opnsense>' % on)
-    selfcheck.CONFIG = config
+    core.CONFIG = config
     ok(selfcheck.in_use() == {'rules': on == '1'}, 'in use exactly while the plugin is on (%s)' % on)
 selfcheck.PACKAGE = (os.path.join(WORK, 'pimd'),)
 ok(selfcheck.pimd() == '', 'off: the package not looked for')
 with open(config, 'w') as h:
     h.write('<opnsense><OPNsense><Pimd><general><enabled>1</enabled></general></Pimd></OPNsense></opnsense>')
-ok('not there' in selfcheck.pimd(), 'on, the package\'s pimd not there: a warning')
-ran = []
-core.run = lambda argv, timeout=60, **kw: ran.append(argv)
+ok('not there' in selfcheck.pimd(), 'on, the package\'s pimd not there: said')
+ok({cid: part for cid, part, _f, _e in core.CHECKS} == {'pimd': None}, '... as a warning: that check is of no part')
+for text in ('<opnsense><OPNsense>', None):
+    core.CONFIG = config if text else os.path.join(WORK, 'none.xml')
+    if text:
+        with open(config, 'w') as h:
+            h.write(text)
+    try:
+        told = selfcheck.in_use()
+    except core.Unlooked as e:
+        told = str(e)
+    ok('cannot be read' in told, 'a configuration %s: not told, and not taken for off' % ('cut short' if text else 'not there'))
+
+ran, answer = [], ['OK\n']
+core.run = lambda argv, timeout=60, **kw: ran.append(argv) or subprocess.CompletedProcess(argv, 0, answer[0], '')
+core.RULES = core.RULES_ERROR = os.path.join(WORK, 'none')
 selfcheck.switch('rules', True)
-ok(ran == [[core.CONFIGCTL, 'filter', 'reload', 'skip_alias']], 'switch(): the filter reloaded')
+ok(ran == [[core.CONFIGCTL, '-w', str(core.CONFIGD_WAIT), 'filter', 'reload', 'skip_alias']], 'switch(): the filter reloaded')
+answer[0], core.TRY_AGAIN = 'Error (1)\n', 0
+del ran[:]
+try:
+    said = selfcheck.switch('rules', False)
+except RuntimeError as e:
+    said = str(e)
+ok(len(ran) == core.TRIES and 'filter reload skip_alias: Error (1)' in str(said), 'a reload that was not done: tried again, then an error')
+
+with open(os.path.join(ROOT, 'selfcheck.json'), encoding='utf-8') as handle:
+    ok(json.load(handle)['contract'] == {'classes:OPNsense\\Firewall\\Plugin': 'rules'},
+       'what an Apply alone uses switches no rule off')
 core.rules_debug_has = lambda marker, path=None: marker == '# PIM Multicast: '
 ok(selfcheck.residue('rules'), 'a rule left is a residue')
 

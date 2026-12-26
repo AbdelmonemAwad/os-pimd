@@ -168,6 +168,19 @@ with tempfile.TemporaryDirectory() as tmp:
     result, words = run(mode='hang')
     check('pimctl stuck: its code, within its timeout', result['error'], 'timeout')
 
+    # the self-check: the rules switched off, or their switch not done yet, for the line above the tabs
+    record = os.path.join(tmp, 'selfcheck.json')
+    was, os.environ['SELFCHECK_RECORD'] = os.environ.get('SELFCHECK_RECORD', ''), record
+    said = []
+    for given in ({'off': {'rules': {'since': 1}}}, {'off': {'rules': {'since': 1}}, 'due': {'rules': 1}},
+                  {'off': {}, 'due': {'rules': 1}}, {'off': {}}):
+        with open(record, 'w', encoding='utf-8') as handle:
+            json.dump(given, handle)
+        said.append((run()[0]['selfcheck'], run(on='0', socket=False)[0]['selfcheck']))
+    os.environ['SELFCHECK_RECORD'] = was
+    check('the rules switched off by the self-check, the switch due, due on again, on: said so; never where PIM Multicast is off',
+          said, [('off', None), ('late', None), ('late', None), (None, None)])
+
     # the script as configd runs it: its own paths, which are not there here
     done = subprocess.run([sys.executable, SCRIPT], capture_output=True, text=True, timeout=60)
     answer = json.loads(done.stdout) if done.stdout.startswith('{') else None
