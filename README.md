@@ -32,7 +32,8 @@
 
 A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks that need multicast routing beyond an IGMP proxy.
 
-> **1.0.5, the latest release (2026-12-28); 1.0.0 was the first (2026-12-02).** 1.0.5 says when pimd ended
+> **1.0.6, the latest release (2026-12-29); 1.0.0 was the first (2026-12-02).** 1.0.6 runs pimd on the
+> interfaces that have an IPv4 address and takes the others when they get one; 1.0.5 says when pimd ended
 > right after its start and which table was not read. The first part is here:
 > a page that chooses the interfaces pimd runs on, each with its TTL threshold, and the rendezvous point;
 > pimd.conf written from a template; pimd run by configd as one of the firewall's services; its
@@ -112,10 +113,9 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   lab VMs.
 - **photographs of the page** - it was opened and used in a browser on the XGS 136
   ([What is tested](#what-is-tested)); its photographs wait on the sitting at which the pages' are taken.
-- **an update from a release** - 1.0.0 was the first release, and 1.0.1 to 1.0.3 have followed it;
-  os-xgs-npu lists this plugin on its *Plugins* tab since 0.2.0-alpha.2. The update to 1.0.2 ran on
-  the second XGS 3300 on 2026-12-21 through that tab's own runner, `plugins.py update os-pimd`, called
-  from a shell - one of the seven plugins updated there that evening, of which
+- **an update from a release** - os-xgs-npu lists this plugin on its *Plugins* tab since 0.2.0-alpha.2.
+  The update to 1.0.2 ran on the second XGS 3300 on 2026-12-21 through that tab's own runner,
+  `plugins.py update os-pimd`, called from a shell - one of the seven plugins updated there that evening, of which
   [os-xgs-npu#1409](https://github.com/AbdelmonemAwad/os-xgs-npu/issues/1409) names the other six.
   That runner runs the plugin's own `self-update.py`; from the page's Update button, and with
   `self-update.py` run by hand, it was not tried. In the lab, at the earlier code, `check` refused (no
