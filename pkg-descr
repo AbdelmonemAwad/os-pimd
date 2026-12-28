@@ -13,6 +13,10 @@ default.
 Plugin Changelog
 ================
 
+1.0.5
+
+* Apply says so when pimd ended at once; a table not read is not empty
+
 1.0.4
 
 * What an Apply alone uses of OPNsense's is a warning, and the rules in
