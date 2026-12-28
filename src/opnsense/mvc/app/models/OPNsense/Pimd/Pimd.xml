@@ -26,7 +26,7 @@
                 <Required>Y</Required>
                 <Default>0</Default>
             </enabled>
-            <!-- The rendezvous point (settled point 7): a fixed address (rp-address), or this firewall
+            <!-- The rendezvous point: a fixed address (rp-address), or this firewall
                  offering itself through the bootstrap router election (bsr-candidate and rp-candidate).
                  AutoRP is left out: an old protocol of one router maker's. -->
             <rp_mode type="OptionField">
@@ -58,7 +58,7 @@
                 <BlankDesc>None</BlankDesc>
             </rp_interface>
         </general>
-        <!-- The interfaces pimd runs on (settled point 6): only these, as the template starts with
+        <!-- The interfaces pimd runs on: only these, as the template starts with
              "no phyint", so os-xgs-npu's internal interfaces, never assigned, are never among them. -->
         <interfaces>
             <interface type="ArrayField">
@@ -76,7 +76,7 @@
                     </Constraints>
                 </interface>
                 <!-- pimd's ttl-threshold: a packet leaves this interface only with a TTL above it.
-                     1 is pimd's own default (settled point 8). -->
+                     1 is pimd's own default. -->
                 <ttl_threshold type="IntegerField">
                     <Required>Y</Required>
                     <Default>1</Default>

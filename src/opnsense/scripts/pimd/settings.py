@@ -15,7 +15,7 @@
 scripts, which run where no model can be loaded.
 
 Nothing here writes. A config.xml that cannot be read gives off with read False, and every caller then
-leaves pimd stopped: the plugin is off by default.
+leaves pimd stopped: the plugin is off by default. One that is being saved is waited for (config_root()).
 
     settings.py enabled    {"enabled": ..., "interfaces": ..., "runs": ..., "read": ...}
 
@@ -25,14 +25,35 @@ with two interfaces at least switched on and, as a candidate, the candidate's in
 
 import json
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 CONFIG = '/conf/config.xml'
+SAVE_WAIT = 5.0         # seconds a save of config.xml under way is waited for, at most
+SAVE_LOOK = 0.1         # and between two looks at it meanwhile
+
+
+def config_root(path=CONFIG):
+    """config.xml's root element. OPNsense saves the file in place: Config::save() empties it, builds the new text
+    and only then writes it, so a read that meets a save finds nothing in it, or a text without its end. It is
+    looked at again until it is whole, SAVE_WAIT seconds at most; one that stays broken is an error, as it is to
+    ET.parse(), and one that is not there is one at once. It is read in one piece: a save between two would
+    spoil what began whole. OPNsense's lock is not waited for: a page's action holds it over a whole file."""
+    give_up = time.monotonic() + SAVE_WAIT
+    while True:
+        try:
+            with open(path, 'rb') as handle:
+                text = handle.read()
+            return ET.fromstring(text)
+        except ET.ParseError:
+            if time.monotonic() >= give_up:
+                raise
+        time.sleep(SAVE_LOOK)
 
 
 def read(path=CONFIG):
     try:
-        root = ET.parse(path).getroot()
+        root = config_root(path)
     except (OSError, ET.ParseError):
         return {'enabled': False, 'interfaces': 0, 'runs': False, 'read': False}
     on = (root.findtext('OPNsense/Pimd/general/enabled') or '').strip() == '1'

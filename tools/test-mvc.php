@@ -13,14 +13,16 @@
  *
  * The page's API (controllers/OPNsense/Pimd/Api/ServiceController.php) with stand-ins for what it reaches
  * of OPNsense: ApiMutableServiceControllerBase, whose reconfigure is OPNsense's - stop, filter, template,
- * start - written down here as configd calls; Backend, which writes down what it is asked and answers from
- * a table; and the model.
+ * start - written down here as configd calls, and whose status is read from pimd's status as OPNsense
+ * reads it; Backend, which writes down what it is asked and answers from a table; the model; and the wait
+ * and the socket that Apply looks at after pimd's start.
  *
  * What is checked: Apply, on with settings pimd can start with, is OPNsense's own reconfigure, and the
  * filter is reloaded in it; on with fewer than two interfaces, or a candidate's interface not among them,
  * pimd is stopped, the filter reloaded and the files written, nothing started, and the answer says why;
- * off, OPNsense's own; a GET does nothing; the Status tab's answer as configd's pimd show gives it, and a
- * sentence when configd gives nothing readable.
+ * off, OPNsense's own; a GET does nothing; a pimd that ended right after its start is no Apply that worked,
+ * though its rc script said OK; the Status tab's answer as configd's pimd show gives it, and a sentence
+ * when configd gives nothing readable.
  *
  *   php tools/test-mvc.php
  */
@@ -30,6 +32,8 @@ namespace OPNsense\Core {
     {
         public static $calls = [];
         public static $answers = [];
+        public static $waited = 0;              // microseconds Apply waited
+        public static $socket = true;           // whether pimd's socket is there
 
         public function configdRun($action)
         {
@@ -127,11 +131,37 @@ namespace OPNsense\Base {
                 $backend->configdRun('filter reload skip_alias');
             }
             $backend->configdpRun('template reload', [static::$internalServiceTemplate]);
+            $answer = 'OK';
             if ($enabled) {
-                $backend->configdRun(static::$internalServiceName . ' start');
+                $answer = trim($backend->configdRun(static::$internalServiceName . ' start'));
             }
-            return ['status' => 'ok'];
+            return ['status' => $answer === 'OK' ? 'ok' : 'failed'];
         }
+
+        public function statusAction()
+        {
+            $answer = (new Backend())->configdRun(static::$internalServiceName . ' status');
+            if (strpos($answer, 'not running') > 0) {
+                return ['status' => $this->serviceEnabled() ? 'stopped' : 'disabled'];
+            }
+            return ['status' => strpos($answer, 'is running') > 0 ? 'running' : 'unknown'];
+        }
+    }
+}
+
+/* what the controller waits with, and looks for pimd's socket with: PHP takes a function of its namespace first */
+
+namespace OPNsense\Pimd\Api {
+    use OPNsense\Core\Backend;
+
+    function usleep($microseconds)
+    {
+        Backend::$waited += $microseconds;
+    }
+
+    function file_exists($path)
+    {
+        return $path === '/var/run/pimd.sock' ? Backend::$socket : \file_exists($path);
     }
 }
 
@@ -174,13 +204,31 @@ namespace {
         return (new ServiceController())->reconfigureAction();
     }
 
+    $order = ['pimd stop', 'filter reload skip_alias', 'template reload OPNsense/Pimd', 'pimd start'];
+    Backend::$answers['pimd status'] = 'pimd is running as pid 4711.';
     $answer = apply('1');
     check($answer === ['status' => 'ok'], 'Apply, on: ok');
-    check(Backend::$calls === ['pimd stop', 'filter reload skip_alias', 'template reload OPNsense/Pimd', 'pimd start'],
-        'Apply, on: stop, the filter, the files, start - OPNsense\'s order, the filter in it');
-    $answer = apply('0');
-    check(Backend::$calls === ['pimd stop', 'filter reload skip_alias', 'template reload OPNsense/Pimd'],
-        'Apply, off: stop, the filter, the files, nothing started');
+    $right = array_slice(Backend::$calls, 0, 4) === $order;
+    check($right, 'Apply, on: stop, the filter, the files, start - OPNsense\'s order, the filter in it');
+    $right = array_slice(Backend::$calls, 4) === ['pimd status'] && Backend::$waited === 500000;
+    check($right, 'Apply, on: pimd looked at after its start, once where it runs and has its socket');
+    Backend::$answers['pimd status'] = 'pimd is not running.';
+    $right = apply('1') === ['status' => 'failed'] && array_slice(Backend::$calls, 0, 4) === $order;
+    check($right, 'Apply, on, and pimd gone right after a start its rc script called OK: failed');
+    Backend::$answers['pimd status'] = 'pimd is running as pid 4711.';
+    Backend::$socket = false;
+    Backend::$waited = 0;
+    $right = apply('1') === ['status' => 'ok'] && Backend::$waited === 3000000;
+    check($right, 'Apply, on, and pimd running, no socket yet: looked at for three seconds, not called failed');
+    Backend::$answers['pimd status'] = '';
+    check(apply('1') === ['status' => 'ok'], 'Apply, on, and no answer about pimd: not taken for its end');
+    Backend::$socket = true;
+    Backend::$answers['pimd start'] = 'Error (1)';
+    $right = apply('1') === ['status' => 'failed'] && !in_array('pimd status', Backend::$calls, true);
+    check($right, 'Apply, on, and a start that failed: failed as OPNsense says it, nothing looked at');
+    unset(Backend::$answers['pimd start']);
+    $right = apply('0') === ['status' => 'ok'] && Backend::$calls === array_slice($order, 0, 3);
+    check($right, 'Apply, off: stop, the filter, the files, nothing started and pimd not looked for');
     $answer = apply('1', ['Switch on two interfaces at least in the Interfaces tab: pimd does not start with fewer.']);
     check(($answer['status'] ?? '') === 'failed' && count($answer['problems'] ?? []) === 1,
         'Apply, on with one interface: failed, and why');

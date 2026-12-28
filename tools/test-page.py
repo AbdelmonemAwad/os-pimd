@@ -14,8 +14,9 @@ node with Volt's lang._() calls put in as the strings they give.
 What is checked: the script parses; every element the script names by its id is in the markup, and every
 tab link has its pane; the API paths the script calls are actions the controllers have - the grid's six
 on the settings controller, show and reconfigure on the service one; every status.py table the page fills
-has its table in the markup with as many headings as the script has columns; and no row value of pimd's
-reaches the page through .html().
+has its table in the markup with as many headings as the script has columns; no row value of pimd's
+reaches the page through .html(); and, the page's own script run under node, what the cards and the
+tables say: off, not running, running, a table pimctl gave no answer for, and pimd not to be asked.
 
     python3 tools/test-page.py"""
 import importlib.util
@@ -109,8 +110,6 @@ check('the explanations are help blocks the switch shows',
 check('the lines with and without os-xgs-npu: the state shows the outer element, the help the inner',
       [bool(re.search(r'<div id="%s" style="display: none;"><div class="hidden' % i, markup)) for i in ('pm-project', 'pm-alone')],
       [True, True])
-check('an empty Status table: off first, then not running, then its own text',
-      [s in script for s in ("const none = !on ?", "(!data.running ?", "none || empty_text[name]")], [True, True, True])
 empty_block = script.split('const empty_text = {', 1)[1].split('};', 1)[0]
 check('an empty text for every table the page fills', sorted(re.findall(r"^\s+'(\w+)': ", empty_block, re.M)), sorted(filled))
 
@@ -138,6 +137,97 @@ with tempfile.TemporaryDirectory() as tmp:
     done = subprocess.run([node, path], capture_output=True, text=True)
     check('the Interfaces grid\'s empty line: none, a search, a row added, the last deleted, a failed call',
           done.stdout.strip(), '[[true,false,false,true,false],"none yet"]')
+
+# draw(), run the same way, from the page's own tables to its cards: a table not read is not an empty one
+part = js.split('/* an interface as the page names it', 1)[1].split('/* the settings as saved', 1)[0]
+driver = r"""
+let cards = [], filled = {}, shown = {};
+function plain(v) { return v === null || v === undefined ? '' : String(v); }
+function say_held() {}
+function card(cls, icon, key, value, sub) { return [cls, plain(key), plain(value), plain(sub)]; }
+function $(target) {
+    if (target === '<tr/>' || target === '<td class="text-muted"/>' || target === '<td dir="auto"/>') {
+        const cells = [];
+        return {cells: cells, attr: function () { return this; }, text: function (t) { cells.push(plain(t)); return this; },
+                append: function (x) { cells.push.apply(cells, x.cells); return this; }};
+    }
+    return {empty: function () { if (target === '#pm-cards') { cards = []; } else { filled[target] = []; } return this; },
+            find: function () { return this; },
+            append: function (x) { if (target === '#pm-cards') { cards.push(x); } else { filled[target].push(x.cells); } return this; },
+            toggle: function (v) { shown[target] = v; return this; }};
+}
+$.each = function (o, f) { if (Array.isArray(o)) { o.forEach((v, i) => f(i, v)); } else { Object.keys(o).forEach(k => f(k, o[k])); } };
+/* an interface as the page names it""" + part + r"""
+function given(more) {
+    return Object.assign({status: 'ok', enabled: true, running: true, project: true, error: null, detail: '', unread: [],
+        neighbors: [{interface: 'igb2', interface_descr: 'Receivers', address: '198.51.100.2', priority: '1', mode: 'DR',
+                     uptime_expires: 'x'}], routes: [], rps: [{group_address: '224.0.0.0/4', rp_address: '192.0.2.1'}], groups: [],
+        interfaces: [{interface: 'igb1'}, {interface: 'igb2'}]}, more);
+}
+const none = {neighbors: [], routes: [], rps: [], groups: [], interfaces: []};
+const all = {}, late = {error: 'timeout', detail: ''};
+Object.keys(none).forEach(k => { all[k] = late; });
+const refused = {error: 'refused', detail: 'show mrt: no'};
+const saved = {rp_mode: 'static', rp_address: '192.0.2.9'};
+const out = {};
+[['running', given({})], ['unread', given({unread: {routes: refused, rps: refused}, rps: [], error: 'refused', detail: 'show mrt: no'})],
+ ['others', given({unread: {interfaces: refused, groups: refused}, interfaces: [], error: 'refused', detail: 'show mrt: no'})],
+ ['unknown', given(Object.assign({}, none, {running: null, unread: all, error: 'timeout'}))],
+ ['down', given(Object.assign({}, none, {running: false, error: 'no_socket'}))],
+ ['off', given(Object.assign({}, none, {running: false, enabled: false}))], ['failed', {}]].forEach(function (one) {
+    filled = {};
+    draw(one[1], saved);
+    out[one[0]] = {cards: cards, tables: filled};
+});
+console.log(JSON.stringify(out));
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    path = os.path.join(tmp, 'draw.js')
+    with open(path, 'w', encoding='utf-8') as handle:
+        handle.write(driver)
+    done = subprocess.run([node, path], capture_output=True, text=True)
+    if done.returncode:
+        print(done.stderr[-1500:])
+    drawn = json.loads(done.stdout or '{}')
+
+
+def cards(state):
+    return drawn.get(state, {}).get('cards')
+
+
+def table(state, name):
+    return drawn.get(state, {}).get('tables', {}).get('#pm-' + name)
+
+
+check('running: the cards count, and the rendezvous point is pimd\'s', cards('running'), [
+    ['ok', 'pimd', 'running', '2 interfaces'], ['ok', 'Neighbours', '1', 'PIM routers next to this one'],
+    ['', 'Routes', '0', '0 groups joined on the interfaces'], ['', 'Rendezvous point', '192.0.2.1', 'as pimd has it']])
+check('running: a table with rows, each cell, the interface by its description; and an empty one, why',
+      [table('running', 'neighbors'), table('running', 'routes')],
+      [[['Receivers (igb2)', '198.51.100.2', '1', 'DR', 'x']],
+       [['No multicast route yet: one is made when a source sends to a group joined here.']]])
+check('a table pimctl gave no answer for: no number in its card, the settings\' rendezvous point, no warning of none',
+      cards('unread')[2:], [['', 'Routes', '-', '0 groups joined on the interfaces'],
+                            ['', 'Rendezvous point', '192.0.2.9', 'from the settings']])
+check('...and in it the reason, not that it is empty; the others as they are',
+      [table('unread', 'routes'), table('unread', 'groups'), cards('unread')[0][:3]],
+      [[['pimctl refused a question. (show mrt: no)']], [['No host has joined a group on these interfaces yet.']],
+       ['ok', 'pimd', 'running']])
+check('...the interfaces or the groups among them: the reason on pimd\'s card, no number of groups', cards('others'), [
+    ['ok', 'pimd', 'running', 'pimctl refused a question. (show mrt: no)'], ['ok', 'Neighbours', '1', 'PIM routers next to this one'],
+    ['', 'Routes', '0', '- groups joined on the interfaces'], ['', 'Rendezvous point', '192.0.2.1', 'as pimd has it']])
+check('pimd not to be asked: not called stopped, the reason on its card and in each table, no numbers',
+      [cards('unknown')[0], [c[2] for c in cards('unknown')[1:3]], table('unknown', 'neighbors')],
+      [['warn', 'pimd', 'Status could not be read.', 'pimctl did not answer in time.'], ['-', '-'],
+       [['pimctl did not answer in time.']]])
+check('not running: said, with its reason, and in every table once more',
+      [cards('down')[0], table('down', 'neighbors'), table('down', 'rps')],
+      [['bad', 'pimd', 'not running', 'pimd is not running: its socket is not there.'],
+       [['pimd is not running: its card says why.']], [['pimd is not running: its card says why.']]])
+check('off: said first, in the tables too', [cards('off')[0], table('off', 'neighbors')],
+      [['', 'pimd', 'off', 'nothing is routed'], [['PIM Multicast is off: turn it on in Settings.']]])
+check('no answer from the page\'s own call: one card says so', cards('failed'),
+      [['bad', 'PIM Multicast', 'Status could not be read.', '']])
 
 # say_held, run the same way: what the self-check has switched off, above the tabs and only then
 part = js.split('function say_held', 1)[1].split('\n        }\n', 1)[0]

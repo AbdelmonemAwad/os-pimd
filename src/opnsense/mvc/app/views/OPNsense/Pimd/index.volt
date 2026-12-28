@@ -156,28 +156,37 @@
                 return;
             }
             const on = !!data.enabled;
-            $cards.append(card(!on ? '' : (data.running ? 'ok' : 'bad'), 'fa-power-off', "{{ lang._('pimd') }}",
-                !on ? "{{ lang._('off') }}" : (data.running ? "{{ lang._('running') }}" : "{{ lang._('not running') }}"),
-                !on ? "{{ lang._('nothing is routed') }}" : (data.running ? data.interfaces.length + ' ' +
-                    "{{ lang._('interfaces') }}" : why(data))));
+            /* a table pimctl gave no answer for is not an empty one: its reason in place of a number or a row; and
+               where it could not ask pimd at all (running null), whether pimd runs is not known either */
+            const unread = data.unread || {};
+            const unknown = on && data.running === null;
+            const count = function (name) {
+                return on && !unread[name] ? String(data[name].length) : '-';
+            };
+            $cards.append(card(!on ? '' : (data.running ? 'ok' : (unknown ? 'warn' : 'bad')), 'fa-power-off', "{{ lang._('pimd') }}",
+                !on ? "{{ lang._('off') }}" : (data.running ? "{{ lang._('running') }}" : (unknown ?
+                    "{{ lang._('Status could not be read.') }}" : "{{ lang._('not running') }}")),
+                !on ? "{{ lang._('nothing is routed') }}" : (data.running ? (unread.interfaces ? why(unread.interfaces) :
+                    count('interfaces') + ' ' + "{{ lang._('interfaces') }}") : why(data))));
             $cards.append(card(on && data.running ? (data.neighbors.length ? 'ok' : '') : '', 'fa-exchange',
-                "{{ lang._('Neighbours') }}", on ? String(data.neighbors.length) : '-', "{{ lang._('PIM routers next to this one') }}"));
-            $cards.append(card('', 'fa-random', "{{ lang._('Routes') }}", on ? String(data.routes.length) : '-',
-                on ? data.groups.length + ' ' + "{{ lang._('groups joined on the interfaces') }}" : ''));
+                "{{ lang._('Neighbours') }}", count('neighbors'), "{{ lang._('PIM routers next to this one') }}"));
+            $cards.append(card('', 'fa-random', "{{ lang._('Routes') }}", count('routes'),
+                on ? count('groups') + ' ' + "{{ lang._('groups joined on the interfaces') }}" : ''));
             let rp = '';
             $.each(data.rps, function (i, row) {
                 rp = rp || row.rp_address;
             });
             const fixed = settings && settings.rp_mode === 'static' ? settings.rp_address : '';
-            $cards.append(card(on && data.running && !rp ? 'warn' : '', 'fa-crosshairs', "{{ lang._('Rendezvous point') }}",
-                rp || fixed || '-', rp ? "{{ lang._('as pimd has it') }}" : (on && data.running ?
+            const asked = on && data.running && !unread.rps;
+            $cards.append(card(asked && !rp ? 'warn' : '', 'fa-crosshairs', "{{ lang._('Rendezvous point') }}",
+                rp || fixed || '-', rp ? "{{ lang._('as pimd has it') }}" : (asked ?
                     "{{ lang._('pimd knows none yet') }}" : "{{ lang._('from the settings') }}")));
 
             /* off, or not running, first: then every table is empty for that one reason */
             const none = !on ? "{{ lang._('PIM Multicast is off: turn it on in Settings.') }}" :
-                (!data.running ? "{{ lang._('pimd is not running: its card says why.') }}" : '');
+                (!data.running && !unknown ? "{{ lang._('pimd is not running: its card says why.') }}" : '');
             $.each(tables, function (name, table) {
-                fill(table[0], table[1], data[name] || [], none || empty_text[name]);
+                fill(table[0], table[1], data[name] || [], none || why(unread[name]) || empty_text[name]);
             });
             $('#pm-off').toggle(!on);
             $('#pm-project').toggle(on && !!data.project);

@@ -32,7 +32,7 @@ done
 rm -rf "${PYC}"
 trap - EXIT
 
-# The engine: pimd 3.4.0, from OPNsense's own package pimd (settled point 1), with its rc script and
+# The engine: pimd 3.4.0, from OPNsense's own package pimd, with its rc script and
 # pimctl. Installed here when it is not there, and marked so: the removal takes it away again only when
 # this installed it and no other package needs it. Without it the page says pimctl is missing and pimd
 # cannot start.
@@ -45,12 +45,9 @@ if ! pkg info -e pimd > /dev/null 2>&1; then
     fi
 fi
 
-# plugin files: src/ maps to /usr/local
-# The public keys a release must be signed with for self-update.py to install it (its SIGNED
-# RELEASES) are the set this tree holds and no other: the installed ones go first, so a key the tree
-# dropped goes with this install.
-rm -rf /usr/local/opnsense/scripts/pimd/release-keys
-cp -R "${HERE}/src/" /usr/local/
+# plugin files: src/ maps to /usr/local. copy-files.sh lays each of them down whole or not at all, and
+# leaves the release keys this tree holds and no other.
+sh "${HERE}/install/copy-files.sh" "${HERE}/src" /usr/local/ os-pimd
 chmod 644 /usr/local/opnsense/scripts/pimd/release-keys/*.pub
 chmod 755 /usr/local/opnsense/scripts/pimd/*.py /usr/local/opnsense/scripts/pimd/place-menu.sh
 chmod 644 /usr/local/opnsense/scripts/pimd/i18n/ui/source.json /usr/local/opnsense/scripts/pimd/menu/*.xml
@@ -65,7 +62,9 @@ chmod 644 /usr/local/etc/inc/plugins.inc.d/pimd.inc \
 WHERE=$(/usr/local/opnsense/scripts/pimd/place-menu.sh)
 
 # reload configd actions, menu and ACL caches
-service configd restart > /dev/null
+# configd is asked again where another plugin's install was starting it at that moment, which its rc
+# script answers with an error
+service configd restart > /dev/null || { sleep 2; service configd restart > /dev/null; }
 # PHP keeps them in its own temporary directory on 26.7 (/var/lib/php/tmp); /tmp is where they were
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml /var/lib/php/tmp/opnsense_acl_cache.json \
     /tmp/opnsense_menu_cache.xml /tmp/opnsense_acl_cache.json
@@ -103,6 +102,11 @@ esac
 chmod 755 /usr/local/opnsense/scripts/pimd/selfcheck.py /usr/local/opnsense/scripts/pimd/selfcheck_probe.php \
     /usr/local/etc/rc.syshook.d/start/50-pimd-selfcheck \
     /usr/local/etc/rc.syshook.d/update/50-pimd-selfcheck
+# pkg keeps a file it finds in the place of one of its own as <name>.pkgsave, and cron and OPNsense's hooks run
+# whatever lies in their folders: such a copy of a file of the plugin's is taken away.
+rm -f /usr/local/etc/cron.d/pimd-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/start/50-pimd-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/update/50-pimd-selfcheck.pkgsave
 /usr/sbin/daemon -f /usr/local/opnsense/scripts/pimd/selfcheck.py --after install --wait > /dev/null 2>&1 || true
 # selfcheck: end
 
