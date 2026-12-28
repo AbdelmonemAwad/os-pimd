@@ -13,6 +13,11 @@ default.
 Plugin Changelog
 ================
 
+1.0.6
+
+* An interface without an IPv4 address no longer keeps pimd off on the
+  others
+
 1.0.5
 
 * Apply says so when pimd ended right after its start, as where a chosen
