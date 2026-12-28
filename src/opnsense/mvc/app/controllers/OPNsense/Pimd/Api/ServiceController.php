@@ -22,7 +22,7 @@ use OPNsense\Core\Backend;
  * actions, which call the package's own rc script, and Apply as OPNsense's reconfigure - pimd stopped,
  * the filter reloaded so the plugin's PIM and IGMP rules follow the interfaces, pimd.conf and
  * /etc/rc.conf.d/pimd written from the templates, and pimd started again while it is on. A restart and
- * not a reload: whether pimd 3.4.0 reads its file again on SIGHUP is the lab's to say (settled point 9).
+ * not a reload: whether pimd 3.4.0 reads its file again on SIGHUP is the lab's to say.
  */
 class ServiceController extends ApiMutableServiceControllerBase
 {
@@ -30,6 +30,8 @@ class ServiceController extends ApiMutableServiceControllerBase
     protected static $internalServiceTemplate = 'OPNsense/Pimd';
     protected static $internalServiceEnabled = 'general.enabled';
     protected static $internalServiceName = 'pimd';
+    /* pimctl's way to pimd, which pimd makes once it runs on its interfaces */
+    private const SOCKET = '/var/run/pimd.sock';
 
     protected function invokeFirewallReload()
     {
@@ -37,9 +39,30 @@ class ServiceController extends ApiMutableServiceControllerBase
     }
 
     /**
+     * Whether pimd is still there a moment after its start. The rc script answers for the start alone: pimd
+     * goes to the background first and takes its interfaces after, and where it cannot - none of them has an
+     * IPv4 address, another program routes multicast already - it says so in the system log and ends. Three
+     * seconds at most, less once its socket is there; a status that says neither is not taken for its end.
+     */
+    private function stays()
+    {
+        for ($look = 0; $look < 6; $look++) {
+            usleep(500000);
+            if (($this->statusAction()['status'] ?? '') === 'stopped') {
+                return false;
+            }
+            if (file_exists(self::SOCKET)) {
+                return true;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Apply. On with settings pimd cannot start with - fewer than two interfaces, a candidate's interface
      * not among them - pimd is stopped and the files written all the same (the rc.conf.d template then
-     * keeps it from starting at boot), and the answer says why it does not run.
+     * keeps it from starting at boot), and the answer says why it does not run. Failed as well when pimd
+     * was started and ended at once.
      */
     public function reconfigureAction()
     {
@@ -48,7 +71,11 @@ class ServiceController extends ApiMutableServiceControllerBase
         }
         $problems = $this->serviceEnabled() ? $this->getModel()->applyProblems() : [];
         if (empty($problems)) {
-            return parent::reconfigureAction();
+            $answer = parent::reconfigureAction();
+            if (($answer['status'] ?? '') === 'ok' && $this->serviceEnabled() && !$this->stays()) {
+                $answer = ['status' => 'failed'];
+            }
+            return $answer;
         }
         $backend = new Backend();
         $backend->configdRun('pimd stop');

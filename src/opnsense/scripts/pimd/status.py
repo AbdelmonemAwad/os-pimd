@@ -10,7 +10,7 @@
 # licence text, as the licence's first condition requires. Removing, shortening or rewording these
 # lines, or presenting such a work without them, infringes the author's copyright.
 #
-"""The Status tab of Services: PIM Multicast: what pimd knows, through pimctl (settled point 10).
+"""The Status tab of Services: PIM Multicast: what pimd knows, through pimctl.
 
 pimctl -j asks the running pimd over its socket and prints one JSON object, each table an array named
 after it, each row an object keyed by the table's column headings in lower case with every run of other
@@ -24,8 +24,10 @@ characters made one underscore (pimd 3.4.0's ipc.c):
 
 Each row is kept with those columns alone, every value a string ('' where pimd gives null), and the
 interface's OPNsense name and description beside its device name, from config.xml. A table pimctl does
-not answer is empty, and why is said once. Prints one JSON object and exits 0 whatever happens: the page
-asks it through configd, and a failure here must reach the page as a sentence, not as nothing.
+not answer is empty, and why is under its name in "unread": not read is not the same as nothing in it.
+running is true once a table was answered, false where pimd is not there, and null where pimctl could not
+ask it, so that nothing is known. Prints one JSON object and exits 0 whatever happens: the page asks it
+through configd, and a failure here must reach the page as a sentence, not as nothing.
 
 Why is said as a code, which the page turns into a sentence of its own through lang._() - a sentence
 written here would reach an Arabic page in English - with what pimctl or Python said beside it as the
@@ -49,6 +51,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import safemode                                                          # noqa: E402
+from settings import config_root                                         # noqa: E402
 
 PIMCTL = '/usr/local/sbin/pimctl'
 SOCKET = '/var/run/pimd.sock'
@@ -73,7 +76,7 @@ TABLES = (
 def settings(path=CONFIG):
     """(on, {device: (name, description)}) from config.xml; off and no names when it cannot be read."""
     try:
-        root = ET.parse(path).getroot()
+        root = config_root(path)
     except (OSError, ET.ParseError):
         return False, {}
     on = (root.findtext('OPNsense/Pimd/general/enabled') or '').strip() == '1'
@@ -140,7 +143,7 @@ def switched(part):
 def status(pimctl=PIMCTL, socket=SOCKET, config=CONFIG, xgs_menu=XGS_MENU):
     on, names = settings(config)
     result = {'status': 'ok', 'enabled': on, 'project': os.path.exists(xgs_menu), 'running': False,
-              'error': None, 'detail': '', 'summary': {}, 'selfcheck': switched('rules') if on else None}
+              'error': None, 'detail': '', 'unread': {}, 'summary': {}, 'selfcheck': switched('rules') if on else None}
     for name, _, _, _ in TABLES:
         result[name] = []
     if not os.path.exists(socket):
@@ -150,6 +153,7 @@ def status(pimctl=PIMCTL, socket=SOCKET, config=CONFIG, xgs_menu=XGS_MENU):
     for name, words, key, columns in TABLES:
         answer, code, detail = ask(words, pimctl)
         if answer is None:
+            result['unread'][name] = {'error': code, 'detail': detail}
             if result['error'] is None:
                 result['error'], result['detail'] = code, detail
             continue
@@ -159,6 +163,9 @@ def status(pimctl=PIMCTL, socket=SOCKET, config=CONFIG, xgs_menu=XGS_MENU):
             for field in ('number_of_groups', 'number_of_cache_mirrors'):
                 if field in answer:
                     result['summary'][field] = text(answer[field])
+    # pimctl ends with an error (refused) where no pimd answers at its socket, one killed having left it there
+    if not result['running'] and result['error'] != 'refused':
+        result['running'] = None
     return result
 
 

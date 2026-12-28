@@ -36,7 +36,7 @@ A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks th
 > a page that chooses the interfaces pimd runs on, each with its TTL threshold, and the rendezvous point;
 > pimd.conf written from a template; pimd run by configd as one of the firewall's services; its
 > neighbours, routes, rendezvous points and groups in the Status tab. Off by default. It has run on two lab
-> appliances, the second XGS 3300 and the XGS 136, from 2026-11-22 to 2026-11-30: what ran there, and
+> appliances, the second XGS 3300 and the XGS 136, from 2026-11-22 to 2026-12-28: what ran there, and
 > what did not, is under [What is tested](#what-is-tested).
 
 <p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#self-check">Self-check</a> &middot; <a href="#licence">Licence</a></p>
@@ -44,7 +44,7 @@ A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks th
 ## What it does
 
 **Services: PIM Multicast** (XGS: PIM Multicast, order 69, when os-xgs-npu is installed), one page, off by
-default. Its way is phase 0's, settled on 2026-11-20 by the plan, the new-plugin standard and the sources
+default. Its way was settled on 2026-11-20 from the sources
 of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 
 - **the engine** - pimd 3.4.0, from OPNsense's own package `pimd`, with its rc script and `pimctl`, used
@@ -62,9 +62,12 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 - **the service** - pimd started, stopped and restarted by configd through the package's rc script, in
   OPNsense's Services list and its widget, and at the head of the page. Apply is OPNsense's reconfigure:
   pimd stopped, the filter reloaded, `/usr/local/etc/pimd.conf` and `/etc/rc.conf.d/pimd` written from
-  the templates, pimd started again while it is on. A stop has done its work when pimd is not running
-  after it, so an Apply that switches the plugin off is not answered failed because pimd had stopped
-  already. The switch in `/etc/rc.conf.d/pimd` is what OPNsense
+  the templates, pimd started again while it is on. pimd goes to the background before it takes its
+  interfaces, and ends there when it cannot - none of them has an IPv4 address, or another program
+  routes multicast already - so Apply looks at it a moment after its start: with pimd gone it says that
+  it did not finish, and pimd's own line in the system log says why. A stop has done its work when pimd
+  is not running after it, so an Apply that switches the plugin off is not answered failed because pimd
+  had stopped already. The switch in `/etc/rc.conf.d/pimd` is what OPNsense
   starts it by at boot; it says YES only with the settings Apply starts pimd with - on, two interfaces
   switched on and, as a candidate, the candidate's interface one of them - and pimd is in the Services
   list only then, so no Start is offered there that could not work;
@@ -77,11 +80,13 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 - **the Status tab** - from `pimctl -j`: the PIM neighbours, the multicast routes, the rendezvous points
   pimd knows, the groups joined on each interface and pimd's own interfaces, each by OPNsense's
   description beside its device name; and four cards above the tabs: pimd running or not - and when it
-  cannot be read, why, in the page's own words - its neighbours, its routes, the rendezvous point.
+  cannot be read, why, in the page's own words - its neighbours, its routes, the rendezvous point. A
+  table `pimctl` gave no answer for says why in its place, and its card has no number: it is not shown
+  as an empty one.
 
 ## What it does not do
 
-- **no IPv6 multicast** - pimd is IPv4 only, and pim6sd is not in the plan;
+- **no IPv6 multicast** - pimd is IPv4 only, and pim6sd is not planned here;
 - **no dense mode and no AutoRP** - pimd-dense and mrouted are not built by OPNsense; AutoRP, one router
   maker's old protocol, is left out; anycast rendezvous points, for several firewalls, are not in this
   part;
@@ -91,12 +96,12 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 
 ## Not yet, and why
 
-- **a plain OPNsense** - the plan's run of this part on a plain OPNsense VM, with a plain OPNsense as the
-  second PIM router, and phase 0's reference runs there (the module and the package, pimd between two
+- **a plain OPNsense** - a run of this part on a plain OPNsense VM, with a plain OPNsense as the
+  second PIM router, and the reference runs there (the module and the package, pimd between two
   networks, IGMP's IP options, the reload): they wait on an elevated window on the lab's PC to start the
   lab VMs.
-- **the page in a browser** - not opened yet, in either theme or language, and no photo of it: it waits
-  on the sitting at which the pages' photos are taken. What the page reads was read through its API.
+- **photographs of the page** - it was opened and used in a browser on the XGS 136
+  ([What is tested](#what-is-tested)); its photographs wait on the sitting at which the pages' are taken.
 - **an update from a release** - 1.0.0 was the first release, and 1.0.1 to 1.0.3 have followed it;
   os-xgs-npu lists this plugin on its *Plugins* tab since 0.2.0-alpha.2. The update to 1.0.2 ran on
   the second XGS 3300 on 2026-12-21 through that tab's own runner, `plugins.py update os-pimd`, called
@@ -109,8 +114,7 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 
 ## What is tested
 
-From main, away from an appliance (last run in the repository's checks on 2026-12-23, at 6f291c2) - the
-checks, run under Python 3.14, PHP 8.5 and node:
+Away from an appliance - the checks, last run on 2026-12-27 under Python 3.14, PHP 8.5 and node 24:
 
 - **the templates** - `tools/test-template.py`, 20 checks, Jinja2 as configd renders it with a stand-in of
   OPNsense's template helpers: `+TARGETS`, off writing nothing but the header and NO, `no phyint` first,
@@ -119,11 +123,13 @@ checks, run under Python 3.14, PHP 8.5 and node:
   prefix - the prefix on a line of its own, as pimd 3.4.0 reads it - the switch YES with two interfaces
   and NO with one, with one twice, or with one switched off, YES for a candidate on one of them and NO for
   one whose interface is not switched on or not given;
-- **the Status tab's script** - `tools/test-status.py`, 21 checks, with a stand-in `pimctl` answering as
+- **the Status tab's script** - `tools/test-status.py`, 23 checks, with a stand-in `pimctl` answering as
   pimd 3.4.0's `-j` does: the five tables, their columns alone, nulls, the interfaces named from a
-  `config.xml`, a table refused, an answer that is not JSON or not an object, `pimctl` missing or stuck,
-  pimd's socket missing, each failure by its code with pimctl's own words beside it, every code one the
-  page has its own sentence for, the rules switched off by the self-check, the script run as configd runs it;
+  `config.xml`, a table refused and named as not read, an answer that is not JSON or not an object,
+  `pimctl` missing or stuck - whether pimd runs then not known - pimd's socket missing, or left there by
+  a pimd that was killed, each failure by its code with pimctl's own words beside it, every code one the
+  page has its own sentence for, the rules switched off by the self-check, a `config.xml`
+  being saved waited for, the script run as configd runs it;
 - **the firewall hook** - `tools/test-firewall-hook.py`, 23 checks, os-quota's harness: the rules through
   each OPNsense's own method names (26.7, 26.7.3 to 26.7.8, 27.1), passes for PIM and IGMP on each chosen
   interface alone, IP options on IGMP only, nothing while off or with fewer than two interfaces, a name
@@ -133,23 +139,29 @@ checks, run under Python 3.14, PHP 8.5 and node:
 - **the model** - `tools/test-model.php`, 40 checks: the rendezvous point's address and groups taken and
   refused, each refused once when the field's own type has refused it already, what a Save asks for on and
   off, what Apply refuses, and the model's XML in step with the templates;
-- **the page's API** - `tools/test-mvc.php`, 9 checks: Apply as OPNsense's reconfigure with the filter in
-  it, refused with its reasons and pimd left stopped, the Status tab's answer;
-- **the page's script** - `tools/test-page.py`, 20 checks: parsed by node, its markup, its tables and its
-  API calls in step, the self-check's line above the tabs;
-- **the installation** - `tools/test-install.py`, 41 checks, the installer, the removal, the package's
+- **the page's API** - `tools/test-mvc.php`, 14 checks: Apply as OPNsense's reconfigure with the filter in
+  it, failed when pimd is gone right after its start and not when it only takes longer, refused with its
+  reasons and pimd left stopped, the Status tab's answer;
+- **the page's script** - `tools/test-page.py`, 28 checks: parsed by node, its markup, its tables and its
+  API calls in step, what the cards and the tables say - running, not running, off, a table with no answer,
+  pimd not to be asked - and the self-check's line above the tabs;
+- **the installation** - `tools/test-install.py`, 45 checks, the installer, the removal, the package's
   scripts and `place-menu.sh` in a temporary root: every file laid down with its mode and taken away, the
   menu at XGS 69 or under Services, nothing copied with a syntax error, the package `pimd` installed when
   missing and removed only when the installer installed it and nothing else needs it, OPNsense's
   migrations for this model alone, by `install.sh` as by the package's post-install, once the files are
   laid down and before the Apply, the Apply in its order, pimd not started with one interface or a
-  candidate's interface not switched on, pimd stopped before anything goes, nothing done by the old
-  package in an upgrade, every configd action asked for in the plugin's actions file, and its stop
+  candidate's interface not switched on, pimd started where a save of config.xml is under way as the
+  settings are read, pimd stopped before anything goes, nothing done by the old package in an upgrade,
+  every configd action asked for in the plugin's actions file, and its stop
   action against a stand-in that answers as rc.subr does: OK with nothing to stop, an error with a pimd
   that does not stop;
-- **the self-update** - `tools/test-self-update.py`, 67 checks, as os-blocklists has it, and a repository
+- **how a release is laid down** (2026-12-27) - `tools/test-copy-files.py`, 41 checks: each file whole, by a
+  rename, and none of them where the disk has no room for all; the release keys it holds and no other; and what
+  the package's removal takes of a release installed over it;
+- **the self-update** - `tools/test-self-update.py`, 71 checks, as os-blocklists has it, and a repository
   with no release said as none, not as a failure;
-- **self-check** - `tools/test-selfcheck-core.py`, 264 checks, the common part os-xgs-npu's kit
+- **self-check** - `tools/test-selfcheck-core.py`, the common part os-xgs-npu's kit
   writes, and `tools/test-selfcheck.py`, 19 checks, this plugin's own: the six rules and the dry run's
   samples as OPNsense 26.7's own classes write them judged sound, each pass on its interface and IGMP's
   with allow-opts, an interface or allow-opts dropped found, the part in use exactly while the plugin is
@@ -289,8 +301,20 @@ and after on both; 1.0.2's `selfcheck_core.py` in place of the installed one on 
 pull request on the second XGS 3300 on 2026-12-22, with cron stopped while three of its jobs' children
 ran, cron said not running after 61 seconds of looking again, and 7/7 with cron started again.
 
-Not tested: a plain OPNsense, the page in a browser, and an update from the page's Update button or by
-`self-update.py` run by hand - see [Not yet, and why](#not-yet-and-why).
+On the XGS 136, OPNsense 26.7.11, on 2026-12-28, with the page's own buttons, 1.0.4 first and then this code:
+
+- **Apply with two interfaces that have no IPv4 address** - pimd ends with "Cannot find all required phyint
+  interfaces, exiting." in the system log. 1.0.4 said "Applied."; this code says "Apply did not finish: the
+  system log says why.", in red;
+- **Apply with two that have one**, the plugin switched off, and on again - "Applied." each time, with both;
+- **`pimctl` refusing one question** - 1.0.4's card said 0 routes and its table "No multicast route yet"; this
+  code has no number on the card and pimctl's answer in the table, and the other tables as before;
+- **`pimctl` not there while pimd ran** - 1.0.4 said that pimd is not running, on its card and in every table;
+  this code says "Status could not be read." and that pimctl is not installed;
+- the plugin's settings were as before after it, pimd ran, and the self-check was clean.
+
+Not tested: a plain OPNsense, and an update from the page's Update button or by `self-update.py` run by
+hand - see [Not yet, and why](#not-yet-and-why).
 
 ## Installation
 
@@ -308,7 +332,7 @@ OPNsense's package `pimd` when it is not there, copies `src/` onto `/usr/local`,
 (`place-menu.sh`: XGS with os-xgs-npu, Services without), runs OPNsense's migrations for this plugin's
 model alone, as the package's post-install does, and does what the page's Apply does. pimd does not run
 until it is turned on in Settings with two interfaces and applied. Safe to run again: the settings in
-config.xml are kept.
+config.xml are kept, and where the disk has no room for the new files, the ones before stay as they were.
 
 `sh install/uninstall.sh` stops pimd, removes the files the templates wrote and the plugin's own, with its
 self-check's record, reloads the filter without its rules, and removes the package `pimd` when the
@@ -357,7 +381,8 @@ update, the firewall short of memory or room - is no failure: every part stays a
 a line in the system log says so, and the next hour looks again. What still fails after three hours of that,
 with the library still left out, has failed.
 
-The self-checks of all the plugins installed look one after another, never all at once. The record of the
+The self-checks of all the plugins installed look one after another, so that they do not load the firewall
+together; one that has waited half an hour for its turn looks all the same. The record of the
 last one is `/var/db/os-pimd/selfcheck.json`. It cannot see what no file and no command shows - how OPNsense
 behaves with real traffic - which os-xgs-npu's behaviour tests look at on a lab appliance before a release
 reaches anyone.

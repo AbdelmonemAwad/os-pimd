@@ -128,6 +128,11 @@
    "section": "classes"
   },
   {
+   "entry": "OPNsense\\Base\\ApiMutableServiceControllerBase::statusAction",
+   "part": null,
+   "section": "classes"
+  },
+  {
    "entry": "OPNsense\\Base\\BaseModel",
    "part": null,
    "section": "classes"
@@ -226,6 +231,13 @@
    "entry": "template reload",
    "part": null,
    "section": "configd"
+  },
+  {
+   "entry": "/usr/local/opnsense/mvc/app/controllers/OPNsense/Base/ApiMutableServiceControllerBase.php: $status = 'stopped';",
+   "part": null,
+   "path": "/usr/local/opnsense/mvc/app/controllers/OPNsense/Base/ApiMutableServiceControllerBase.php",
+   "section": "texts",
+   "text": "$status = 'stopped';"
   }
  ],
  "own": [

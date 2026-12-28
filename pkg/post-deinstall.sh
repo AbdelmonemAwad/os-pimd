@@ -13,6 +13,18 @@
 # pre-deinstall. Kept: the settings in config.xml, and the package pimd, which pkg autoremove takes once
 # nothing needs it.
 
+# A self-check still waiting for pkg to end is stopped first: it would find its own files gone, and leave a
+# record that says so. The bracket keeps the pattern from matching a shell that carries this text.
+/bin/pkill -f '/usr/local/opnsense/scripts/[p]imd/selfcheck' 2> /dev/null || true
+
+# A release installed over this package brought files pkg does not know of, a hook or a line in cron among
+# them. install/copy-files.sh keeps the list of what it laid down: what pkg left of it goes too.
+if [ -f /usr/local/share/os-pimd/files ]; then
+	while IFS= read -r FILE; do
+		rm -f "/usr/local/${FILE}" "/usr/local/${FILE}.pkgsave"
+	done < /usr/local/share/os-pimd/files
+fi
+
 if [ -x /usr/local/opnsense/scripts/firmware/register.php ]; then
 	/usr/local/opnsense/scripts/firmware/register.php remove os-pimd > /dev/null 2>&1 || true
 fi
@@ -42,6 +54,11 @@ rm -rf /usr/local/opnsense/scripts/pimd/__pycache__ /var/db/os-pimd
 if [ -d /usr/local/opnsense/scripts/pimd ]; then
 	find /usr/local/opnsense/scripts/pimd -depth -type d -empty -delete 2> /dev/null || true
 fi
+
+# And what the self-update keeps, which it writes outside pkg: its lock from the first check on, and what it
+# installed where it took a release over this package. Left there, os-xgs-npu takes the plugin for one whose
+# install failed, and installs it again with its next update.
+rm -rf /usr/local/share/os-pimd
 
 # the filter without the hook: the PIM and IGMP rules gone
 if [ -f /usr/local/sbin/configctl ]; then

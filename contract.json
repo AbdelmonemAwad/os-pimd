@@ -26,7 +26,8 @@
       "getModel",
       "invokeFirewallReload",
       "reconfigureAction",
-      "serviceEnabled"
+      "serviceEnabled",
+      "statusAction"
     ],
     "OPNsense\\Base\\BaseModel": [
       "performValidation"
@@ -68,6 +69,11 @@
     "saveFormToEndpoint",
     "updateServiceControlUI"
   ],
+  "texts": {
+    "/usr/local/opnsense/mvc/app/controllers/OPNsense/Base/ApiMutableServiceControllerBase.php": [
+      "$status = 'stopped';"
+    ]
+  },
   "unchecked": {
     "/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml": "os-xgs-npu's",
     "/usr/local/sbin/pimctl": "pimd's package",

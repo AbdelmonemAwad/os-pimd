@@ -17,10 +17,11 @@ What is checked: off, nothing asked and no error; on with pimd's socket missing,
 code said; on and running, each of the five tables read with its columns alone, every value a string, a
 null an empty one, the interface's OPNsense name and description beside its device, an unknown device
 left without them, the mrt summary kept; a table pimctl refuses left empty with the first error's code
-and pimctl's own words said while the others are read; an answer that is not JSON, or not an object,
-pimctl missing or stuck, each by its code; every code one the page has its own sentence for; whether
-os-xgs-npu is installed; and the script's own run: one JSON line and exit 0, even when config.xml cannot
-be read.
+and pimctl's own words said, and named as not read, while the others are read; an answer that is not
+JSON, or not an object, pimctl missing or stuck, each by its code, and whether pimd runs then not known;
+a pimd killed, its socket left there, not running; every code one the page has its own sentence for;
+whether os-xgs-npu is installed; a config.xml that OPNsense is saving waited for, one that stays broken off;
+and the script's own run: one JSON line and exit 0, even when config.xml cannot be read.
 
     python3 tools/test-status.py"""
 import importlib.util
@@ -30,9 +31,12 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, 'src', 'opnsense', 'scripts', 'pimd', 'status.py')
+os.environ['SELFCHECK_RECORD'] = ''     # nothing switched off by the self-check, wherever this runs
 
 spec = importlib.util.spec_from_file_location('status', SCRIPT)
 status = importlib.util.module_from_spec(spec)
@@ -79,7 +83,7 @@ CONFIG = ('<opnsense><interfaces><lan><if>igb1</if><descr>LAN</descr></lan><opt1
 
 def stand_in(tmp, mode):
     """A pimctl that writes down its words and answers from ANSWERS - or refuses 'show rp', prints text,
-    prints a list, or hangs, by mode."""
+    prints a list, hangs, or finds no pimd at its socket, by mode."""
     path = os.path.join(tmp, 'pimctl')
     log = os.path.join(tmp, 'asked')
     with open(path, 'w', encoding='utf-8', newline='\n') as handle:
@@ -89,12 +93,26 @@ def stand_in(tmp, mode):
         handle.write('words = " ".join(sys.argv[2:])\n'
                      'if mode == "refuse-rp" and words == "show rp":\n'
                      '    sys.stderr.write("pimctl: unknown command\\n"); sys.exit(1)\n'
+                     'if mode == "gone":\n    print("No pimd running, no commands available."); sys.exit(1)\n'
                      'if mode == "text":\n    print("PIM Neighbor Table_"); sys.exit(0)\n'
                      'if mode == "list":\n    print("[]"); sys.exit(0)\n'
                      'if mode == "hang":\n    time.sleep(30)\n'
                      'print(json.dumps(answers[words]))\n')
     os.chmod(path, 0o755)
     return path, log
+
+
+def saving(path, text, each=0.3):
+    """A save of config.xml as OPNsense makes it: emptied, a part of the text a moment later, all of it at last."""
+    def write():
+        for part in (text[:len(text) // 2], text):
+            time.sleep(each)
+            with open(path, 'w', encoding='utf-8') as handle:
+                handle.write(part)
+    open(path, 'w', encoding='utf-8').close()
+    thread = threading.Thread(target=write)
+    thread.start()
+    return thread
 
 
 def asked(log):
@@ -133,9 +151,9 @@ with tempfile.TemporaryDirectory() as tmp:
     result, words = run(xgs=True)
     check('running: the five tables asked for, by pimctl -j', words,
           ['-j show neighbor', '-j show mrt', '-j show rp', '-j show interface', '-j show igmp groups'])
-    check('running: no error, running, enabled, os-xgs-npu seen', (result['error'], result['detail'], result['running'],
-                                                                   result['enabled'], result['project']),
-          (None, '', True, True, True))
+    check('running: no error, every table read, running, enabled, os-xgs-npu seen',
+          (result['error'], result['detail'], result['unread'], result['running'], result['enabled'], result['project']),
+          (None, '', {}, True, True, True))
     check('neighbours: its columns, strings, the interface named', result['neighbors'][0],
           {'interface': 'igb2', 'address': '198.51.100.2', 'priority': '1', 'mode': 'DR', 'uptime_expires': '0:05:10/0:01:35',
            'interface_name': 'opt1', 'interface_descr': 'Receivers'})
@@ -156,17 +174,35 @@ with tempfile.TemporaryDirectory() as tmp:
     check('a table pimctl refuses: empty, its error said, the others read',
           (result['rps'], result['error'], result['detail'], len(result['neighbors']), len(result['groups']),
            result['running']), ([], 'refused', 'show rp: pimctl: unknown command', 2, 2, True))
+    check('...and named as not read, with its reason, which an empty table is not', result['unread'],
+          {'rps': {'error': 'refused', 'detail': 'show rp: pimctl: unknown command'}})
+    result, words = run(mode='gone')
+    check('pimd killed, its socket left: not running, pimctl\'s words said', (result['running'], result['error'], result['detail']),
+          (False, 'refused', 'show neighbor: No pimd running, no commands available.'))
     result, words = run(mode='text')
-    check('an answer that is not JSON: its code, the question, not running', (result['error'], result['detail'],
-                                                                         result['running']),
-          ('not_json', 'show neighbor', False))
+    check('an answer that is not JSON: its code, the question, and whether pimd runs not known',
+          (result['error'], result['detail'], result['running'], sorted(result['unread'])),
+          ('not_json', 'show neighbor', None, sorted(t[0] for t in status.TABLES)))
     result, words = run(mode='list')
     check('an answer that is not an object: its code', (result['error'], result['detail']), ('not_json', 'show neighbor'))
     result = status.status(pimctl=os.path.join(tmp, 'no-such-pimctl'), socket=sock, config=conf, xgs_menu=menu)
-    check('pimctl missing: its code', (result['error'], result['detail']), ('no_pimctl', ''))
+    check('pimctl missing: its code, and whether pimd runs not known', (result['error'], result['detail'], result['running']),
+          ('no_pimctl', '', None))
     status.TIMEOUT = 1
     result, words = run(mode='hang')
-    check('pimctl stuck: its code, within its timeout', result['error'], 'timeout')
+    check('pimctl stuck: its code, within its timeout, and whether pimd runs not known', (result['error'], result['running']),
+          ('timeout', None))
+
+    # config.xml as a save leaves it for a moment: empty, then without its end, then whole
+    save = saving(conf, CONFIG % '1')
+    on, names = status.settings(conf)
+    save.join()
+    check('config.xml being saved: waited for, on, and the interfaces named', (on, sorted(names)),
+          (True, ['igb1', 'igb2', 'igb3']))
+    with open(conf, 'w', encoding='utf-8') as handle:
+        handle.write((CONFIG % '1')[:-12])
+    sys.modules['settings'].SAVE_WAIT = 0.3
+    check('config.xml that stays without its end: off, no names', status.settings(conf), (False, {}))
 
     # the self-check: the rules switched off, or their switch not done yet, for the line above the tabs
     record = os.path.join(tmp, 'selfcheck.json')

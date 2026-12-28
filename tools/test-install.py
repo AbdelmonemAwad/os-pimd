@@ -12,11 +12,11 @@
 
 As os-quota's test: the scripts are run with sh from a copy of the repository in which their absolute
 paths are moved into the temporary root - /usr/local, /var/db/os-pimd, PHP's /var/lib/php/tmp, the caches
-in /tmp, /conf/config.xml, /etc/rc.conf.d/pimd - and stand-ins answer for what only a firewall has: service,
-configctl, pkg, OPNsense's run_migrations.php and the package pimd's rc script, each writing down how it
-was called. Two things FreeBSD does otherwise are bridged in the copy: BSD's `cp -R dir/` copies what dir
-holds, written `dir/.` for GNU's cp; BSD's `mktemp -t prefix` takes a prefix, which a stand-in gives GNU's
-mktemp; and install's -o root -g wheel, which a test run by anyone cannot take, is left out by a stand-in.
+in /tmp, /conf/config.xml, /etc/rc.conf.d/pimd, /bin/pkill, /usr/sbin/daemon - and stand-ins answer for what
+only a firewall has: service, configctl, pkg, pkill, daemon, OPNsense's run_migrations.php and the package
+pimd's rc script, each writing down how it was called (pkill kills nothing here, daemon starts nothing).
+BSD's `mktemp -t prefix` takes a prefix, which a stand-in gives GNU's mktemp; and install's -o root -g
+wheel, which a test run by anyone cannot take, is left out by a stand-in.
 
 What is checked is what the scripts do: which files are laid down with which modes, where the menu goes,
 that nothing is copied when a file has a syntax error, the package pimd installed by the installer when it
@@ -24,10 +24,11 @@ is not there and marked so - and said when it cannot be - and left alone when it
 run for this model alone once it is laid down and before the Apply, by the installer as by the package's
 post-install; the page's Apply done in its order - pimd stopped, the filter, the files, and pimd started
 only with settings Apply starts it with (two interfaces, and a candidate's interface one of them), said
-stopped when on with others;
-the removal stopping pimd before anything goes, taking the files the templates wrote, nothing of the
-plugin left - its self-check's record included - the filter reloaded without the hook, and the package
-pimd removed only when the installer
+stopped when on with others, and started all the same where OPNsense saves config.xml just then;
+the self-check started once everything is laid down, and one that still waits stopped by both ways of
+removing; the removal stopping pimd before anything goes, taking the files the templates wrote, nothing of
+the plugin left - its self-check's record and what the self-update keeps included - the filter reloaded
+without the hook, and the package pimd removed only when the installer
 installed it and nothing else needs it; nothing done by the old package's pre-deinstall in an upgrade;
 every configd action the scripts, the hook and the page's API ask for in the plugin's actions file; and the
 stop action OK with nothing to stop and an error with a pimd that does not stop.
@@ -40,6 +41,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = ['install/install.sh', 'install/uninstall.sh', 'pkg/post-install.sh', 'pkg/pre-deinstall.sh',
@@ -53,6 +55,7 @@ RCCONF = '/etc/rc.conf.d/pimd'
 CONF = '/usr/local/etc/pimd.conf'
 MARK = '/usr/local/share/os-pimd/pimd-installed'
 RECORD = '/var/db/os-pimd/selfcheck.json'            # the self-check's
+KEPT = ['/usr/local/share/os-pimd/' + f for f in ('installed.json', 'update.json', 'update.log', 'update.lock')]
 MIGRATIONS = '/usr/local/opnsense/mvc/script/run_migrations.php'
 MODEL = '/usr/local/opnsense/mvc/app/models/OPNsense/Pimd/Pimd.xml'
 CACHES = ['/var/lib/php/tmp/opnsense_menu_cache.xml', '/var/lib/php/tmp/opnsense_acl_cache.json',
@@ -96,6 +99,7 @@ class Box:
         self.pkgdb = os.path.join(tmp, 'pkg-has-pimd')
         self.pkgfail = os.path.join(tmp, 'pkg-fails')
         self.needers = os.path.join(tmp, 'pkg-needers')
+        self.saved = os.path.join(tmp, 'saved')
         os.makedirs(self.fake)
         os.makedirs(self.bin)
         shutil.copytree(ROOT, self.repo, ignore=shutil.ignore_patterns('.git', '__pycache__', '*.pyc'))
@@ -108,14 +112,17 @@ class Box:
             text = open(path, encoding='utf-8').read()
             # a path where one starts, not one inside another (/var/lib/php/tmp/ holds /tmp/ too)
             text = re.sub(r'(?<![\w/.-])(/usr/local/|/var/lib/php/tmp/|/tmp/opnsense_|/conf/config\.xml|/etc/rc\.conf\.d/'
-                          r'|/var/db/os-pimd)',
+                          r'|/var/db/os-pimd|/bin/pkill|/usr/sbin/daemon\b)',
                           lambda m: self.fake + m.group(1), text)
-            text = text.replace('cp -R "${HERE}/src/" ', 'cp -R "${HERE}/src/." ')
             with open(path, 'w', encoding='utf-8', newline='\n') as handle:
                 handle.write(text)
         hook = self.fake + HOOK
         log = self.calls
-        self.stub('configctl', 'echo "configctl $* hook=$([ -f %s ] && echo yes || echo no)" >> %s\necho OK' % (hook, log))
+        # and, where a save is to begin with the templates (saving()): config.xml emptied, written half a second later
+        self.stub('configctl', 'echo "configctl $* hook=$([ -f {hook} ] && echo yes || echo no)" >> {log}\n'
+                               'if [ "$1" = template ] && [ -f {saved} ]; then : > {conf}; '
+                               '(sleep 0.5; cat {saved} > {conf}; rm -f {saved}) > /dev/null 2>&1 & fi\necho OK'
+                  .format(hook=hook, log=log, saved=self.saved, conf=self.fake + '/conf/config.xml'))
         self.stub('service', 'echo "service $*" >> %s' % log)
         self.stub('pkg', 'echo "pkg $*" >> {log}\ncase "$*" in\n'
                          '"info -e pimd") [ -f {db} ] ;;\n'
@@ -127,6 +134,11 @@ class Box:
                             '"${TMPDIR:-/tmp}/$3.XXXXXX"; fi\nexec /usr/bin/env mktemp "$@"', real='mktemp')
         self.stub('install', 'a=""\nwhile [ $# -gt 0 ]; do case "$1" in -o|-g) shift 2 ;; *) a="$a \'$1\'"; shift ;; '
                              'esac; done\neval exec /usr/bin/env install $a', real='install')
+        self.write(self.fake + '/bin/pkill', '#!/bin/sh\necho "pkill $*" >> %s\nexit 1\n' % log, 0o755)
+        self.write(self.fake + '/usr/sbin/daemon', '#!/bin/sh\necho "daemon $*" >> %s\n' % log, 0o755)
+        # the self-check as install.sh and post-install.sh start it, and as both removals stop it
+        self.check_started = 'daemon -f %s/usr/local/opnsense/scripts/pimd/selfcheck.py --after install --wait' % self.fake
+        self.check_stopped = 'pkill -f %s/usr/local/opnsense/scripts/[p]imd/selfcheck' % self.fake
         # the package pimd's rc script: writes down its command and whether pimd.conf and the switch are there
         self.write(self.fake + RC, '#!/bin/sh\necho "rc.d/pimd $1 conf=$([ -f %s ] && echo yes || echo no)" >> %s\n'
                    % (self.fake + CONF, log), 0o755)
@@ -135,6 +147,10 @@ class Box:
 
     def config(self, text):
         self.write(self.fake + '/conf/config.xml', text)
+
+    def saving(self, text):
+        """A save of config.xml, as OPNsense makes it, that begins with the next template reload."""
+        self.write(self.saved, text)
 
     def stub(self, name, body, real=None):
         path = os.path.join(self.bin, name)
@@ -265,6 +281,8 @@ with tempfile.TemporaryDirectory() as tmp:
           'as the package\'s post-install, so no boot saves config.xml for them',
           [c for c in box.called() if c.startswith(('service', 'run_migrations', 'configctl'))],
           ['service configd restart', 'run_migrations.php OPNsense/Pimd model=yes'] + APPLY)
+    check('install.sh: the self-check started, last, to wait for an install or update still going on', box.called()[-1:],
+          [box.check_started])
     check('install.sh: the modes', [box.mode(p) for p in (
         '/usr/local/opnsense/scripts/pimd/status.py', '/usr/local/opnsense/scripts/pimd/settings.py',
         '/usr/local/opnsense/scripts/pimd/self-update.py', '/usr/local/opnsense/scripts/pimd/place-menu.sh', HOOK,
@@ -288,6 +306,18 @@ with tempfile.TemporaryDirectory() as tmp:
     check('install.sh, on: pimd stopped, the filter, the files, then started', box.called('configctl'), APPLY + START)
     check('install.sh with the package there: not installed again, the mark kept',
           (box.called('pkg'), os.path.exists(box.fake + MARK)), (['pkg info -e pimd'], True))
+    box.saving(ON)
+    box.forget()
+    rc, out = box.run('install/install.sh')
+    check('install.sh, on, config.xml emptied by a save as the settings are read: waited for, started',
+          (box.called('configctl'), out.strip().splitlines()[-1]),
+          (APPLY + START, 'PIM Multicast installed: XGS > PIM Multicast (running)'))
+    box.config('<opnsense><OPNsense><Pimd>')
+    box.forget()
+    began = time.monotonic()
+    rc, out = box.run('install/install.sh')
+    check('install.sh with a config.xml that stays broken: pimd left stopped, after a few seconds',
+          (rc, box.called('configctl'), time.monotonic() - began < 30), (0, APPLY, True))
     box.config(ONE)
     box.forget()
     rc, out = box.run('install/install.sh')
@@ -314,6 +344,7 @@ with tempfile.TemporaryDirectory() as tmp:
     calls = box.called()
     check('uninstall.sh: pimd stopped first, onestop, while its configuration is there', calls[:1],
           ['rc.d/pimd onestop conf=yes'])
+    check('uninstall.sh: then a self-check that still waits', calls[1:2], [box.check_stopped])
     check('uninstall.sh: nothing of the plugin left - files, the templates\' pimd.conf and switch, the self-check\'s record',
           box.plugin_files(), [])
     check('uninstall.sh: then configd and the filter, without the hook',
@@ -366,10 +397,16 @@ with tempfile.TemporaryDirectory() as tmp:
           box.called('service') + box.called('configctl'), ['service configd restart'] + APPLY)
     check('post-install.sh: the model\'s migrations, this model\'s only, as install.sh runs them',
           box.called('run_migrations'), ['run_migrations.php OPNsense/Pimd model=yes'])
+    check('post-install.sh: the self-check started, last, to wait for pkg to end', box.called()[-1:], [box.check_started])
     box.config(ON)
     box.forget()
     rc, out = box.run('pkg/post-install.sh')
     check('post-install.sh, on (an upgrade): stopped, the filter, the files, started on the new files',
+          box.called('configctl'), APPLY + START)
+    box.saving(ON)
+    box.forget()
+    rc, out = box.run('pkg/post-install.sh')
+    check('post-install.sh, on, config.xml emptied by a save as the settings are read: waited for, started',
           box.called('configctl'), APPLY + START)
     box.forget()
     rc, out = box.run('pkg/pre-deinstall.sh', env={'PKG_UPGRADE': 'true'})
@@ -382,11 +419,16 @@ with tempfile.TemporaryDirectory() as tmp:
     for path in source_files():
         os.remove(box.fake + path)
     box.write(box.fake + RECORD, '{}')
+    # what a self-update over the package leaves outside pkg: installed.json, and what it did
+    for path in KEPT:
+        box.write(box.fake + path, '{}')
     box.forget()
     rc, out = box.run('pkg/post-deinstall.sh')
+    check('post-deinstall.sh: a self-check that still waits stopped first, or it would leave a record after this',
+          box.called()[:1], [box.check_stopped])
     check('post-deinstall.sh: nothing of the plugin left - the menu file, Python\'s caches, pimd.conf and the switch, '
-          'the self-check\'s record',
-          box.plugin_files(), [])
+          'the self-check\'s record, what the self-update keeps',
+          (box.plugin_files(), os.path.exists(box.fake + '/usr/local/share/os-pimd')), ([], False))
     check('post-deinstall.sh: configd and the filter', box.called('service') + box.called('configctl'),
           ['service configd restart', 'configctl filter reload skip_alias hook=no'])
 

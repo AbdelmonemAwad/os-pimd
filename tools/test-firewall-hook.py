@@ -45,6 +45,7 @@ CORE_26_7_3 = CORE_26_7 + ['registerDestinationNatRule', 'registerStaticNatRule'
 CORE_27_1 = [m for m in CORE_26_7_3 if m not in ('registerForwardRule', 'registerDNatRule', 'registerSNatRule')]
 
 HARNESS = r'''
+define('PIMD_SELFCHECK_RECORD', '/nonexistent/selfcheck.json');     // no self-check record of this machine
 $c = json_decode($argv[2], true);
 $config = $c['config'];
 if (!function_exists('gettext')) { function gettext($t) { return $t; } }

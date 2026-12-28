@@ -27,6 +27,11 @@ rm -f /usr/local/etc/rc.syshook.d/start/50-pimd-selfcheck \
     /usr/local/etc/rc.syshook.d/update/50-pimd-selfcheck \
     /usr/local/etc/cron.d/pimd-selfcheck \
     /usr/local/opnsense/mvc/app/library/OPNsense/System/Status/PimdSelfCheckStatus.php
+# pkg keeps a file it finds in the place of one of its own as <name>.pkgsave, and cron and OPNsense's hooks run
+# whatever lies in their folders: such a copy of a file of the plugin's is taken away.
+rm -f /usr/local/etc/cron.d/pimd-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/start/50-pimd-selfcheck.pkgsave \
+    /usr/local/etc/rc.syshook.d/update/50-pimd-selfcheck.pkgsave
 # selfcheck: end
 
 rm -f /etc/rc.conf.d/pimd /usr/local/etc/pimd.conf
