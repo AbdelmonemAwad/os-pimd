@@ -15,8 +15,19 @@ Plugin Changelog
 
 1.0.6
 
-* An interface without an IPv4 address no longer keeps pimd off on the
-  others
+* pimd runs on the chosen interfaces that have an IPv4 address. One
+  without, as while its DHCP or PPPoE has no answer, kept multicast
+  routing off on all of them, at a boot too
+* An interface that gets its address later is taken within a minute,
+  with no restart: by DHCP, PPPoE or a tunnel, or a fixed address on its
+  own page
+* Where none of them had an address, pimd is started when the first one
+  gets its own
+* The page names the interfaces it waits for, on pimd's card and in the
+  Status tab
+* pimd writes "phyint ... is not a valid interface" for the others in
+  the system log when it takes one: it had them already, nothing is
+  wrong with them
 
 1.0.5
 
