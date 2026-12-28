@@ -32,7 +32,8 @@
 
 A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks that need multicast routing beyond an IGMP proxy.
 
-> **1.0.3, the latest release (2026-12-22); 1.0.0 was the first (2026-12-02).** The first part is here:
+> **1.0.5, the latest release (2026-12-28); 1.0.0 was the first (2026-12-02).** 1.0.5 says when pimd ended
+> right after its start and which table was not read. The first part is here:
 > a page that chooses the interfaces pimd runs on, each with its TTL threshold, and the rendezvous point;
 > pimd.conf written from a template; pimd run by configd as one of the firewall's services; its
 > neighbours, routes, rendezvous points and groups in the Status tab. Off by default. It has run on two lab
