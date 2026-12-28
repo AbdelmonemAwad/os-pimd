@@ -72,6 +72,11 @@ jobs:
           python3 -m pip install --quiet jinja2
           python3 tools/test-template.py
 
+      # setup.sh, which the rc script runs before pimd starts: the lines of the interfaces that have no
+      # IPv4 address yet are comments, and lines again when they have one.
+      - name: The interfaces pimd starts with
+        run: python3 tools/test-setup.py
+
       # status.py against a stand-in pimctl that answers as pimd 3.4.0's -j does (every address a
       # documentation one): the five tables, nulls, a refused table, pimctl missing or stuck.
       - name: The Status tab's script

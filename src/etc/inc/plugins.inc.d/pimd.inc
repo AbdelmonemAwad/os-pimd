@@ -17,7 +17,8 @@
  * The start at boot is OPNsense's own: the template writes /etc/rc.conf.d/pimd with pimd_enable="YES"
  * while the plugin is on with settings pimd can start with (pimd_runs()), and
  * rc.syshook.d/start/20-freebsd starts every rc script so enabled - the package's
- * /usr/local/etc/rc.d/pimd among them, used as it is. So nothing here starts it.
+ * /usr/local/etc/rc.d/pimd among them, used as it is. Only where none of its interfaces had an IPv4
+ * address then does pimd_address() start it, when one of them has got its own.
  *
  * The rules are registered at every filter reload - never among the owner's rules in
  * Firewall: Rules, so turning the plugin off or removing it leaves nothing behind there - on each
@@ -145,6 +146,39 @@ function pimd_services()
         ],
         'name' => 'pimd',
     ]];
+}
+
+/*
+ * An interface has got an IPv4 address, or another one: by a DHCP lease, a PPPoE login or a tunnel
+ * (newwanip), or by its own page or its cable, a fixed address among them (updateip).
+ */
+function pimd_configure()
+{
+    return [
+        'newwanip' => ['pimd_address:3'],
+        'updateip' => ['pimd_address:2'],
+    ];
+}
+
+/*
+ * pimd.conf names the interfaces that have an address (scripts/pimd/setup.sh), and is written again when one
+ * of the interfaces switched on gets one. A pimd that runs takes it within a minute, with no restart, so the
+ * multicast of the others goes on. One that does not run is started: at a boot at which none of them had
+ * an address it ended. $interfaces: OPNsense's name of the interface, or an array of them.
+ */
+function pimd_address($verbose = false, $interfaces = null, $family = null)
+{
+    if (!pimd_runs() || ($family !== null && $family !== 'inet')) {
+        return;
+    }
+    if ($interfaces !== null && !count(array_intersect((array)$interfaces, pimd_interfaces()))) {
+        return;
+    }
+    if (is_process_running('pimd')) {
+        mwexecf('/usr/local/opnsense/scripts/pimd/setup.sh');
+    } else {
+        configd_run('pimd start');
+    }
 }
 
 function pimd_firewall($fw)

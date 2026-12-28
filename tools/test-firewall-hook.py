@@ -20,7 +20,9 @@ switched on, with no settings at all; a name that is not an interface's left out
 rule leaves the hook returning, not stopping the reload (os-xgs-npu issue 969); the hook calls by name
 only methods every one of them has; and the service in OPNsense's list while pimd can run - started,
 stopped and restarted by configd's pimd actions, found by its process name - and not while off, with
-fewer than two interfaces, or as a candidate on an interface that is not switched on.
+fewer than two interfaces, or as a candidate on an interface that is not switched on; and an interface
+that gets an address: pimd.conf written again while pimd runs, pimd started while it does not, nothing
+for an interface that is not one of its own.
 
 A refused rule is logged with syslog() as the hook does at run time, so a run of this leaves a "pimd: ..."
 line in the system log of the machine it runs on.
@@ -58,7 +60,17 @@ eval("class FakePlugin { public \$calls = [];\n$body}");
 include $argv[1];
 $fw = new FakePlugin();
 $out = pimd_firewall($fw);
-echo json_encode(['same' => $out === $fw, 'calls' => $fw->calls, 'services' => pimd_services()]);
+$did = [];
+function is_process_running($name) { global $c, $did; $did[] = 'is ' . $name . ' running'; return $c['running']; }
+function mwexecf($command) { global $did; $did[] = $command; }
+function configd_run($action) { global $did; $did[] = 'configd ' . $action; }
+if ($c['address'] !== null) {
+    foreach (pimd_configure()[$c['event']] as $task) {
+        [$worker, $count] = explode(':', $task);        // as OPNsense's plugins_configure() reads it
+        $worker(...array_slice(array_merge([false], $c['address']), 0, (int)$count));
+    }
+}
+echo json_encode(['same' => $out === $fw, 'calls' => $fw->calls, 'services' => pimd_services(), 'did' => $did]);
 '''
 
 failures = 0
@@ -79,8 +91,11 @@ def config(enabled='1', rows=(('1', 'lan'), ('1', 'opt1')), **general):
                                   'interfaces': {'interface': items[0] if len(items) == 1 else items}}}}
 
 
-def hook(methods=CORE_26_7_3, conf=None, refuse=None):
-    case = json.dumps({'methods': methods, 'config': conf if conf is not None else config(), 'refuse': refuse})
+def hook(methods=CORE_26_7_3, conf=None, refuse=None, address=None, running=False, event='newwanip'):
+    """address: what OPNsense gives a plugin's task of this event, None where no address changed: [interfaces, family]
+    by rc.newwanip, and [an interface] or [[interfaces]] by updateip, which its own page and its cable end in."""
+    case = json.dumps({'methods': methods, 'config': conf if conf is not None else config(), 'refuse': refuse,
+                       'address': address, 'running': running, 'event': event})
     out = subprocess.run(['php', '-r', HARNESS, '--', HOOK, case], capture_output=True, text=True)
     if out.returncode != 0 or not out.stdout.startswith('{'):
         return 'php failed: ' + (out.stderr or out.stdout).strip()[:300]
@@ -148,6 +163,24 @@ check('a candidate whose interface is not switched on: not in the list, as Apply
                        rp_interface='opt2'))['services'], [])
 check('a fixed rendezvous point: in the list whatever the candidate interface says',
       len(hook(conf=config(rp_mode='static', rp_interface='opt9'))['services']), 1)
+
+# an interface that gets an address, os-pimd issue 25
+SETUP = '/usr/local/opnsense/scripts/pimd/setup.sh'
+check('one of the interfaces has an address now, pimd runs: its file written again, nothing restarted',
+      hook(address=[['opt1'], 'inet'], running=True)['did'], ['is pimd running', SETUP])
+check('...pimd does not run: started', hook(address=[['opt1'], 'inet'])['did'], ['is pimd running', 'configd pimd start'])
+check('an interface given a fixed address on its page, or its cable plugged: the same, by its name or in a list',
+      [hook(address=[a], running=True, event='updateip')['did'] for a in ('opt1', ['opt1'], ['opt5', 'lan'])] +
+      [hook(address=['opt1'], event='updateip')['did'], hook(address=['opt5'], running=True, event='updateip')['did'],
+       hook(address=[['opt5']], event='updateip')['did']],
+      [['is pimd running', SETUP]] * 3 + [['is pimd running', 'configd pimd start'], [], []])
+check('...no interface named, or no family: the same', [hook(address=a, running=True)['did'][1:] for a in ([None, 'inet'], [['lan']])],
+      [[SETUP], [SETUP]])
+check('another interface, IPv6, the plugin off, or settings pimd cannot start with: nothing',
+      [hook(address=[['opt5'], 'inet'])['did'], hook(address=[['opt1'], 'inet6'])['did'],
+       hook(conf=config(enabled='0'), address=[['opt1'], 'inet'])['did'],
+       hook(conf=config(rows=(('1', 'lan'),)), address=[['lan'], 'inet'])['did'], hook(conf={}, address=[['lan'], 'inet'])['did']],
+      [[], [], [], [], []])
 
 # the hook calls by name only what every release has
 text = open(HOOK, encoding='utf-8').read()

@@ -52,10 +52,20 @@
       "registerFilterRule"
     ]
   },
+  "functions": [
+    "configd_run",
+    "is_process_running",
+    "mwexecf"
+  ],
   "hooks": [
+    "configure",
     "firewall",
     "interfaces",
     "services"
+  ],
+  "events": [
+    "newwanip",
+    "updateip"
   ],
   "configd": [
     "filter reload skip_alias",

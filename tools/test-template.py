@@ -130,7 +130,10 @@ check('on, a fixed address: no phyint, the two interfaces by device with their t
       'left out, rp-address', lines(render('pimd.conf', on)),
       ['no phyint', 'phyint igb1 enable ttl-threshold 1', 'phyint igb2 enable ttl-threshold 16', 'rp-address 192.0.2.1'])
 check('on: YES, the file named', lines(render('rc.conf.d', on)),
-      ['pimd_enable="YES"', 'pimd_flags="-f /usr/local/etc/pimd.conf"'])
+      ['pimd_enable="YES"', 'pimd_flags="-f /usr/local/etc/pimd.conf"',
+       'pimd_setup="/usr/local/opnsense/scripts/pimd/setup.sh"'])
+check('...and the script it runs before each start is there, to be run', open(os.path.join(
+    ROOT, 'src', 'opnsense', 'scripts', 'pimd', 'setup.sh'), encoding='utf-8').read(10), '#!/bin/sh\n')
 check('on, a fixed address with its groups', lines(render('pimd.conf', config(dict(ON, rp_group='239.0.0.0/8'), TWO)))[-1],
       'rp-address 192.0.2.1 239.0.0.0/8')
 check('on, a VLAN interface by its device name', lines(render('pimd.conf', config(ON, [('1', 'lan', '1'), ('1', 'opt2', '1')])))[2],

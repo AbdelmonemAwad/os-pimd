@@ -54,8 +54,16 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 - **the interfaces** - the Interfaces tab: each interface pimd runs on, switched on or off, with its
   **TTL threshold** - a multicast packet leaves by it only with a TTL above the value, 1 by default as in
   pimd. pimd.conf starts with `no phyint`, so pimd runs on these and on no other: os-xgs-npu's internal
-  interfaces carry multicast too, and pimd would take every such interface by default. pimd does not
-  start with fewer than two, and Apply says so;
+  interfaces carry multicast too, and pimd would take every such interface by default. Two at least are
+  switched on, or Apply says that pimd does not start with fewer;
+- **an interface without an IPv4 address** - one whose DHCP or PPPoE has no answer yet does not hold up the
+  others. pimd 3.4.0 ends at its start where one of the interfaces of its file has no address, so
+  `scripts/pimd/setup.sh`, which the rc script runs before each start, makes the line of such an interface
+  a comment. When it gets its address - by DHCP, PPPoE or a tunnel, or a fixed one on its page - OPNsense
+  tells the plugin, the line is one again, and pimd takes the interface at its next look, a minute later at
+  the most, with no restart. Until then the page names it: pimd's card is amber, and the Status tab lists
+  it. pimd writes "phyint ... is not a valid interface" for the others in the system log then: it had them
+  already;
 - **the rendezvous point** - Settings: a fixed address (`rp-address`), the same on every PIM router of the
   networks, or this firewall as a candidate (`bsr-candidate` and `rp-candidate` on one of the chosen
   interfaces), elected by the bootstrap router mechanism; with the groups it serves, every group
@@ -66,7 +74,8 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   the templates, pimd started again while it is on. pimd goes to the background before it takes its
   interfaces, and ends there when it cannot - none of them has an IPv4 address, or another program
   routes multicast already - so Apply looks at it a moment after its start: with pimd gone it says that
-  it did not finish, and pimd's own line in the system log says why. A stop has done its work when pimd
+  it did not finish, and pimd's own line in the system log says why. Where none of them had an address,
+  pimd is started when the first of them gets one. A stop has done its work when pimd
   is not running after it, so an Apply that switches the plugin off is not answered failed because pimd
   had stopped already. The switch in `/etc/rc.conf.d/pimd` is what OPNsense
   starts it by at boot; it says YES only with the settings Apply starts pimd with - on, two interfaces
@@ -115,38 +124,42 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 
 ## What is tested
 
-Away from an appliance - the checks, last run on 2026-12-27 under Python 3.14, PHP 8.5 and node 24:
+Away from an appliance - the checks, last run on 2026-12-28 under Python 3.14, PHP 8.5 and node 24:
 
-- **the templates** - `tools/test-template.py`, 20 checks, Jinja2 as configd renders it with a stand-in of
+- **the templates** - `tools/test-template.py`, 21 checks, Jinja2 as configd renders it with a stand-in of
   OPNsense's template helpers: `+TARGETS`, off writing nothing but the header and NO, `no phyint` first,
   one phyint line for each interface switched on by its device - a VLAN among them - with its TTL
   threshold, the fixed address with and without its groups, the candidate with and without its group
   prefix - the prefix on a line of its own, as pimd 3.4.0 reads it - the switch YES with two interfaces
   and NO with one, with one twice, or with one switched off, YES for a candidate on one of them and NO for
   one whose interface is not switched on or not given;
-- **the Status tab's script** - `tools/test-status.py`, 23 checks, with a stand-in `pimctl` answering as
+- **the interfaces pimd starts with** - `tools/test-setup.py`, 13 checks: the line of an interface without an
+  IPv4 address, or that is not there, a comment, and a line again when it has one; the others and the rest
+  of the file as they are; the file written only when a line changes, and nothing left beside it;
+- **the Status tab's script** - `tools/test-status.py`, 33 checks, with a stand-in `pimctl` answering as
   pimd 3.4.0's `-j` does: the five tables, their columns alone, nulls, the interfaces named from a
   `config.xml`, a table refused and named as not read, an answer that is not JSON or not an object,
   `pimctl` missing or stuck - whether pimd runs then not known - pimd's socket missing, or left there by
   a pimd that was killed, each failure by its code with pimctl's own words beside it, every code one the
-  page has its own sentence for, the rules switched off by the self-check, a `config.xml`
-  being saved waited for, the script run as configd runs it;
-- **the firewall hook** - `tools/test-firewall-hook.py`, 23 checks, os-quota's harness: the rules through
+  page has its own sentence for, the interfaces pimd waits for and why, the rules switched off by the
+  self-check, a `config.xml` being saved waited for, the script run as configd runs it;
+- **the firewall hook** - `tools/test-firewall-hook.py`, 28 checks, os-quota's harness: the rules through
   each OPNsense's own method names (26.7, 26.7.3 to 26.7.8, 27.1), passes for PIM and IGMP on each chosen
   interface alone, IP options on IGMP only, nothing while off or with fewer than two interfaces, a name
   that is not an interface's left out, a refusing object not stopping the reload, the service in
   OPNsense's list while pimd can run and not with one interface or a candidate's interface not switched
-  on;
+  on; an interface that gets an address, by its name or in a list: pimd's file written again where pimd
+  runs, pimd started where it does not, and nothing for another interface, for IPv6 or while off;
 - **the model** - `tools/test-model.php`, 40 checks: the rendezvous point's address and groups taken and
   refused, each refused once when the field's own type has refused it already, what a Save asks for on and
   off, what Apply refuses, and the model's XML in step with the templates;
 - **the page's API** - `tools/test-mvc.php`, 14 checks: Apply as OPNsense's reconfigure with the filter in
   it, failed when pimd is gone right after its start and not when it only takes longer, refused with its
   reasons and pimd left stopped, the Status tab's answer;
-- **the page's script** - `tools/test-page.py`, 28 checks: parsed by node, its markup, its tables and its
-  API calls in step, what the cards and the tables say - running, not running, off, a table with no answer,
-  pimd not to be asked - and the self-check's line above the tabs;
-- **the installation** - `tools/test-install.py`, 45 checks, the installer, the removal, the package's
+- **the page's script** - `tools/test-page.py`, 31 checks: parsed by node, its markup, its tables and its
+  API calls in step, what the cards and the tables say - running, not running, off, an interface waited for,
+  a table with no answer, pimd not to be asked - and the self-check's line above the tabs;
+- **the installation** - `tools/test-install.py`, 48 checks, the installer, the removal, the package's
   scripts and `place-menu.sh` in a temporary root: every file laid down with its mode and taken away, the
   menu at XGS 69 or under Services, nothing copied with a syntax error, the package `pimd` installed when
   missing and removed only when the installer installed it and nothing else needs it, OPNsense's
@@ -168,8 +181,8 @@ Away from an appliance - the checks, last run on 2026-12-27 under Python 3.14, P
   with allow-opts, an interface or allow-opts dropped found, the part in use exactly while the plugin is
   on, a filter reload that was not done tried again and then an error, and the hook registering no rule while
   the part is off;
-- **the strings** - `tools/check-strings.py`: each of the 105 strings the GUI shows is in `source.json`;
-  all 105 have their Arabic in opnsense-arabic;
+- **the strings** - `tools/check-strings.py`: each of the 108 strings the GUI shows is in `source.json`;
+  all 108 have their Arabic in opnsense-arabic;
 - **the rest** - every installed file removed by the uninstaller (`tools/check-uninstall.sh`), `php -l`,
   `py_compile` and pyflakes, `sh -n`, XML and JSON, nothing private, no Arabic in the code, every source
   file's SPDX, copyright and origin lines, `contract.json` against OPNsense's core, the self-check kit's
@@ -302,20 +315,39 @@ and after on both; 1.0.2's `selfcheck_core.py` in place of the installed one on 
 pull request on the second XGS 3300 on 2026-12-22, with cron stopped while three of its jobs' children
 ran, cron said not running after 61 seconds of looking again, and 7/7 with cron started again.
 
-On the XGS 136, OPNsense 26.7.11, on 2026-12-28, with the page's own buttons, 1.0.4 first and then this code:
+On the XGS 136, OPNsense 26.7.11, on 2026-12-28, with the page's own buttons, 1.0.4 first and then 1.0.5:
 
 - **Apply with two interfaces that have no IPv4 address** - pimd ends with "Cannot find all required phyint
-  interfaces, exiting." in the system log. 1.0.4 said "Applied."; this code says "Apply did not finish: the
+  interfaces, exiting." in the system log. 1.0.4 said "Applied."; 1.0.5 says "Apply did not finish: the
   system log says why.", in red;
 - **Apply with two that have one**, the plugin switched off, and on again - "Applied." each time, with both;
-- **`pimctl` refusing one question** - 1.0.4's card said 0 routes and its table "No multicast route yet"; this
-  code has no number on the card and pimctl's answer in the table, and the other tables as before;
+- **`pimctl` refusing one question** - 1.0.4's card said 0 routes and its table "No multicast route yet";
+  1.0.5 has no number on the card and pimctl's answer in the table, and the other tables as before;
 - **`pimctl` not there while pimd ran** - 1.0.4 said that pimd is not running, on its card and in every table;
-  this code says "Status could not be read." and that pimctl is not installed;
+  1.0.5 says "Status could not be read." and that pimctl is not installed;
 - the plugin's settings were as before after it, pimd ran, and the self-check was clean.
 
-Not tested: a plain OPNsense, and an update from the page's Update button or by `self-update.py` run by
-hand - see [Not yet, and why](#not-yet-and-why).
+On the same XGS 136 on 2026-12-28, 1.0.5 first and then this code: LAN and Port8 with an IPv4 address and
+Port6 without one, all three switched on in the Interfaces tab:
+
+- **Apply** - with 1.0.5 "Apply did not finish: the system log says why.", and pimd did not run on any of the
+  three. This code says "Applied."; pimd runs on LAN and Port8, its card is amber and names Port6, and the
+  Status tab has a row "no IPv4 address yet" for it;
+- **Port6 gets its address** - by the event OPNsense raises for a DHCP lease or a PPPoE login: in pimd's file 2
+  seconds later, and pimd on it after 48. By a fixed address on Port6 itself: in the file at once, and pimd
+  on it after 34. The same process each time, so nothing was restarted;
+- **an interface that has lost it** - its line a comment again at OPNsense's next event;
+- **Port5 and Port6 alone, neither with an address** - pimd does not run, and Apply says so; when Port6 got
+  one, pimd ran 2 seconds later;
+- **a boot with Port6 on DHCP and no server there** - pimd ran on LAN and Port8 69 seconds after the boot
+  began, and on Port6 26 seconds after it had an address, the same process;
+- **pimd started twice at the same moment**, as a boot may do, three times - one goes on and answers, the
+  other ends;
+- the plugin's settings were as before after it, and the self-check was clean.
+
+Not tested: a lease of a real DHCP server or a real PPPoE login after pimd's start, a plain OPNsense, and
+an update from the page's Update button or by `self-update.py` run by hand - see
+[Not yet, and why](#not-yet-and-why).
 
 ## Installation
 
