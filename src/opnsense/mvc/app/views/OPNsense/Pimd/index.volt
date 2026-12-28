@@ -96,8 +96,19 @@
             'routes': ['#pm-routes', ['source', 'group', 'rp_address', 'flags']],
             'rps': ['#pm-rps', ['group_address', 'rp_address', 'prio', 'holdtime', 'type']],
             'groups': ['#pm-groups', [iface, 'group', 'source', 'last_reported', 'timeout', 'version']],
-            'interfaces': ['#pm-interfaces', [iface, 'state', 'address', 'hello', 'nbr', 'dr_address', 'dr_priority']]
+            'interfaces': ['#pm-interfaces', [iface, state, 'address', 'hello', 'nbr', 'dr_address', 'dr_priority']]
         };
+
+        /* why pimd does not run on an interface that is switched on, from status.py's code */
+        const waits = {
+            'address': "{{ lang._('no IPv4 address yet') }}",
+            'pimd': "{{ lang._('not taken by pimd yet') }}"
+        };
+
+        /* an interface's state in pimd's words, or why pimd does not run on it */
+        function state(row) {
+            return waits.hasOwnProperty(row.why) ? plain(waits[row.why]) : row.state;
+        }
 
         /* what an empty table says: why it is empty, and what makes a row come */
         const empty_text = {
@@ -163,10 +174,19 @@
             const count = function (name) {
                 return on && !unread[name] ? String(data[name].length) : '-';
             };
-            $cards.append(card(!on ? '' : (data.running ? 'ok' : (unknown ? 'warn' : 'bad')), 'fa-power-off', "{{ lang._('pimd') }}",
+            /* the interfaces without an IPv4 address, named: pimd takes each when it has one */
+            const waiting = on ? data.waiting || [] : [];
+            const bare = $.map(waiting, function (row) {
+                return row.why === 'address' ? iface(row) : null;
+            });
+            const missing = bare.length ? bare.join(', ') + ': ' + plain(waits.address) : '';
+            const aside = function (text) {
+                return missing ? text + ' · ' + missing : text;
+            };
+            $cards.append(card(!on ? '' : (data.running ? (missing ? 'warn' : 'ok') : (unknown ? 'warn' : 'bad')), 'fa-power-off', "{{ lang._('pimd') }}",
                 !on ? "{{ lang._('off') }}" : (data.running ? "{{ lang._('running') }}" : (unknown ?
                     "{{ lang._('Status could not be read.') }}" : "{{ lang._('not running') }}")),
-                !on ? "{{ lang._('nothing is routed') }}" : (data.running ? (unread.interfaces ? why(unread.interfaces) :
+                !on ? "{{ lang._('nothing is routed') }}" : aside(data.running ? (unread.interfaces ? why(unread.interfaces) :
                     count('interfaces') + ' ' + "{{ lang._('interfaces') }}") : why(data))));
             $cards.append(card(on && data.running ? (data.neighbors.length ? 'ok' : '') : '', 'fa-exchange',
                 "{{ lang._('Neighbours') }}", count('neighbors'), "{{ lang._('PIM routers next to this one') }}"));
@@ -186,7 +206,8 @@
             const none = !on ? "{{ lang._('PIM Multicast is off: turn it on in Settings.') }}" :
                 (!data.running && !unknown ? "{{ lang._('pimd is not running: its card says why.') }}" : '');
             $.each(tables, function (name, table) {
-                fill(table[0], table[1], data[name] || [], none || why(unread[name]) || empty_text[name]);
+                const rows = (data[name] || []).concat(name === 'interfaces' ? waiting : []);
+                fill(table[0], table[1], rows, none || why(unread[name]) || empty_text[name]);
             });
             $('#pm-off').toggle(!on);
             $('#pm-project').toggle(on && !!data.project);
@@ -379,6 +400,7 @@
         </div>
         <div class="hidden text-muted ui-note" data-for="help_for_interfaces">
             {{ lang._('pimd runs on these interfaces only, two at least. The plugin passes PIM and IGMP in on them with rules of its own; the stream itself needs a pass rule of yours on its source\'s interface, as any traffic through the firewall.') }}
+            {{ lang._('One without an IPv4 address, as while its DHCP or PPPoE has no answer, is taken when it has one; the others run meanwhile.') }}
         </div>
         <table id="grid-interfaces" class="table table-condensed table-hover table-striped" data-editDialog="DialogInterface">
             <thead>

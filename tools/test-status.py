@@ -20,6 +20,8 @@ left without them, the mrt summary kept; a table pimctl refuses left empty with 
 and pimctl's own words said, and named as not read, while the others are read; an answer that is not
 JSON, or not an object, pimctl missing or stuck, each by its code, and whether pimd runs then not known;
 a pimd killed, its socket left there, not running; every code one the page has its own sentence for;
+the interfaces switched on that pimd does not run on, by what setup.sh keeps out of pimd.conf and by
+pimd's own table, and none where neither can be read;
 whether os-xgs-npu is installed; a config.xml that OPNsense is saving waited for, one that stays broken off;
 and the script's own run: one JSON line and exit 0, even when config.xml cannot be read.
 
@@ -126,6 +128,7 @@ with tempfile.TemporaryDirectory() as tmp:
     conf = os.path.join(tmp, 'config.xml')
     sock = os.path.join(tmp, 'pimd.sock')
     menu = os.path.join(tmp, 'Menu.xml')
+    pimd_conf = os.path.join(tmp, 'pimd.conf')
 
     def run(mode='ok', on='1', socket=True, xgs=False):
         for path in (sock, menu, os.path.join(tmp, 'asked')):
@@ -138,7 +141,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if xgs:
             open(menu, 'w').close()
         pimctl, log = stand_in(tmp, mode)
-        return status.status(pimctl=pimctl, socket=sock, config=conf, xgs_menu=menu), asked(log)
+        return status.status(pimctl=pimctl, socket=sock, config=conf, xgs_menu=menu, conf=pimd_conf), asked(log)
 
     result, words = run(on='0', socket=False)
     check('off, pimd not running: nothing asked, no error, not running', (words, result['error'], result['running'],
@@ -185,13 +188,42 @@ with tempfile.TemporaryDirectory() as tmp:
           ('not_json', 'show neighbor', None, sorted(t[0] for t in status.TABLES)))
     result, words = run(mode='list')
     check('an answer that is not an object: its code', (result['error'], result['detail']), ('not_json', 'show neighbor'))
-    result = status.status(pimctl=os.path.join(tmp, 'no-such-pimctl'), socket=sock, config=conf, xgs_menu=menu)
+    result = status.status(pimctl=os.path.join(tmp, 'no-such-pimctl'), socket=sock, config=conf, xgs_menu=menu,
+                           conf=pimd_conf)
     check('pimctl missing: its code, and whether pimd runs not known', (result['error'], result['detail'], result['running']),
           ('no_pimctl', '', None))
     status.TIMEOUT = 1
     result, words = run(mode='hang')
     check('pimctl stuck: its code, within its timeout, and whether pimd runs not known', (result['error'], result['running']),
           ('timeout', None))
+
+    # the interfaces switched on that pimd does not run on, os-pimd issue 25
+    status.TIMEOUT = 5
+
+    def conf_with(*lines):
+        with open(pimd_conf, 'w', encoding='utf-8') as handle:
+            handle.write('\n'.join(('# Written by os-pimd', 'no phyint') + lines + ('rp-address 192.0.2.1', '')))
+
+    def waiting(**given):
+        return [(row['interface'], row['interface_name'], row['interface_descr'], row['why'])
+                for row in run(**given)[0]['waiting']]
+    check('no pimd.conf: no interface is said to wait', waiting(), [])
+    conf_with('phyint igb1 enable ttl-threshold 1', 'phyint igb2 enable ttl-threshold 1')
+    check('pimd runs on each interface of its file: none waits', waiting(), [])
+    conf_with('phyint igb1 enable ttl-threshold 1', 'phyint igb2 enable ttl-threshold 1',
+              status.WAITS + 'phyint igb3 enable ttl-threshold 1')
+    check('one kept out of the file: it waits for an address, by its OPNsense name', waiting(),
+          [('igb3', 'opt2', 'OPT2', 'address')])
+    conf_with('phyint igb1 enable ttl-threshold 1', 'phyint igb2 enable ttl-threshold 1',
+              'phyint igb3 enable ttl-threshold 1')
+    check('one in the file and not in pimd\'s table: not taken by pimd', waiting(), [('igb3', 'opt2', 'OPT2', 'pimd')])
+    check('pimd\'s table not read: nothing is said of what it has taken', (waiting(mode='text'), waiting(mode='gone')), ([], []))
+    conf_with(status.WAITS + 'phyint igb1 enable ttl-threshold 1', status.WAITS + 'phyint igb3 enable ttl-threshold 1')
+    check('pimd not running, none of them with an address: all of them wait, and nothing where the plugin is off',
+          (waiting(socket=False), waiting(on='0', socket=False)),
+          ([('igb1', 'lan', 'LAN', 'address'), ('igb3', 'opt2', 'OPT2', 'address')], []))
+    with open(os.path.join(ROOT, 'src', 'opnsense', 'scripts', 'pimd', 'setup.sh'), encoding='utf-8') as handle:
+        check('the mark is the one setup.sh writes', ("WAITS='%s'" % status.WAITS) in handle.read(), True)
 
     # config.xml as a save leaves it for a moment: empty, then without its end, then whole
     save = saving(conf, CONFIG % '1')
@@ -234,6 +266,9 @@ check('every code status.py gives has its sentence on the page, and no other',
       sorted(re.findall(r"'([a-z_]+)':", block)), sorted(status.CODES))
 check('every sentence of the page is a lang._() string', len(re.findall(r"'[a-z_]+': " + '"' + r"\{\{ lang\._\('", block)),
       len(status.CODES))
+block = page[page.index('const waits = {'):]
+check('the page has words for both reasons an interface waits', re.findall(r"'([a-z_]+)':", block[:block.index('};')]),
+      ['address', 'pimd'])
 
 print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)
 sys.exit(1 if failures else 0)

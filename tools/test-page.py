@@ -157,6 +157,7 @@ function $(target) {
             toggle: function (v) { shown[target] = v; return this; }};
 }
 $.each = function (o, f) { if (Array.isArray(o)) { o.forEach((v, i) => f(i, v)); } else { Object.keys(o).forEach(k => f(k, o[k])); } };
+$.map = function (o, f) { return o.map((v, i) => f(v, i)).filter(v => v !== null && v !== undefined); };
 /* an interface as the page names it""" + part + r"""
 function given(more) {
     return Object.assign({status: 'ok', enabled: true, running: true, project: true, error: null, detail: '', unread: [],
@@ -174,6 +175,9 @@ const out = {};
  ['others', given({unread: {interfaces: refused, groups: refused}, interfaces: [], error: 'refused', detail: 'show mrt: no'})],
  ['unknown', given(Object.assign({}, none, {running: null, unread: all, error: 'timeout'}))],
  ['down', given(Object.assign({}, none, {running: false, error: 'no_socket'}))],
+ ['waiting', given({waiting: [{interface: 'igb3', interface_descr: 'Upstream', why: 'address'}, {interface: 'igb4', why: 'pimd'}]})],
+ ['bare', given(Object.assign({}, none, {running: false, error: 'no_socket', waiting: [{interface: 'igb1', why: 'address'},
+     {interface: 'igb3', interface_descr: 'Upstream', why: 'address'}]}))],
  ['off', given(Object.assign({}, none, {running: false, enabled: false}))], ['failed', {}]].forEach(function (one) {
     filled = {};
     draw(one[1], saved);
@@ -224,6 +228,13 @@ check('not running: said, with its reason, and in every table once more',
       [cards('down')[0], table('down', 'neighbors'), table('down', 'rps')],
       [['bad', 'pimd', 'not running', 'pimd is not running: its socket is not there.'],
        [['pimd is not running: its card says why.']], [['pimd is not running: its card says why.']]])
+check('an interface that waits: named on pimd\'s card, in amber, and not counted among those it runs on', cards('waiting')[0],
+      ['warn', 'pimd', 'running', '2 interfaces · Upstream (igb3): no IPv4 address yet'])
+check('...and a row of its own in the table, as one pimd has not taken', [[r[0], r[1]] for r in table('waiting', 'interfaces')[2:]],
+      [['Upstream (igb3)', 'no IPv4 address yet'], ['igb4', 'not taken by pimd yet']])
+check('none of them with an address: not running, and which they are', cards('bare')[0],
+      ['bad', 'pimd', 'not running',
+       'pimd is not running: its socket is not there. · igb1, Upstream (igb3): no IPv4 address yet'])
 check('off: said first, in the tables too', [cards('off')[0], table('off', 'neighbors')],
       [['', 'pimd', 'off', 'nothing is routed'], [['PIM Multicast is off: turn it on in Settings.']]])
 check('no answer from the page\'s own call: one card says so', cards('failed'),

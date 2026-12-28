@@ -223,6 +223,21 @@
    "section": "classes"
   },
   {
+   "entry": "configd_run",
+   "part": null,
+   "section": "functions"
+  },
+  {
+   "entry": "is_process_running",
+   "part": null,
+   "section": "functions"
+  },
+  {
+   "entry": "mwexecf",
+   "part": null,
+   "section": "functions"
+  },
+  {
    "entry": "filter reload skip_alias",
    "part": null,
    "section": "configd"

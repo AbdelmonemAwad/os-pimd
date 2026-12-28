@@ -29,6 +29,11 @@ running is true once a table was answered, false where pimd is not there, and nu
 ask it, so that nothing is known. Prints one JSON object and exits 0 whatever happens: the page asks it
 through configd, and a failure here must reach the page as a sentence, not as nothing.
 
+"waiting" names the interfaces that are switched on and that pimd does not run on, as pimd.conf has them:
+"address" for one without an IPv4 address, which setup.sh keeps out of the file until it has one, and
+"pimd" for one that is in the file and not in pimd's own table - just added, or passed over by pimd, which
+says why in the system log.
+
 Why is said as a code, which the page turns into a sentence of its own through lang._() - a sentence
 written here would reach an Arabic page in English - with what pimctl or Python said beside it as the
 detail, untranslated as any program's own output is:
@@ -56,6 +61,8 @@ from settings import config_root                                         # noqa:
 PIMCTL = '/usr/local/sbin/pimctl'
 SOCKET = '/var/run/pimd.sock'
 CONFIG = '/conf/config.xml'
+CONF = '/usr/local/etc/pimd.conf'
+WAITS = '# no IPv4 address yet: '                 # setup.sh writes it before a phyint line
 XGS_MENU = '/usr/local/opnsense/mvc/app/models/OPNsense/XGS/Menu/Menu.xml'
 TIMEOUT = 5
 # why a reading failed, as the page's reasons in index.volt name it (the docstring above)
@@ -134,16 +141,37 @@ def rows(answer, key, columns, names):
     return out
 
 
+def waiting(there, names, path=CONF):
+    """The interfaces of pimd.conf pimd does not run on: those setup.sh keeps out of it, and where pimd's table was
+    read - its devices in 'there', else None - those it has not taken."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        kept_out = line.startswith(WAITS)
+        words = (line[len(WAITS):] if kept_out else line).split()
+        if words[:1] != ['phyint'] or len(words) < 2 or (not kept_out and (there is None or words[1] in there)):
+            continue
+        name, descr = names.get(words[1], ('', ''))
+        out.append({'interface': words[1], 'interface_name': name, 'interface_descr': descr,
+                    'why': 'address' if kept_out else 'pimd'})
+    return out
+
+
 def switched(part):
     """What the page says of a part of the plugin (safemode.py): 'off' while the self-check has it switched off, 'late'
     while switching it, off or on again, is not done yet; None while it is on."""
     return 'late' if safemode.late(part) else 'off' if safemode.off(part) else None
 
 
-def status(pimctl=PIMCTL, socket=SOCKET, config=CONFIG, xgs_menu=XGS_MENU):
+def status(pimctl=PIMCTL, socket=SOCKET, config=CONFIG, xgs_menu=XGS_MENU, conf=CONF):
     on, names = settings(config)
     result = {'status': 'ok', 'enabled': on, 'project': os.path.exists(xgs_menu), 'running': False,
-              'error': None, 'detail': '', 'unread': {}, 'summary': {}, 'selfcheck': switched('rules') if on else None}
+              'error': None, 'detail': '', 'unread': {}, 'summary': {}, 'selfcheck': switched('rules') if on else None,
+              'waiting': waiting(None, names, conf) if on else []}
     for name, _, _, _ in TABLES:
         result[name] = []
     if not os.path.exists(socket):
@@ -163,6 +191,8 @@ def status(pimctl=PIMCTL, socket=SOCKET, config=CONFIG, xgs_menu=XGS_MENU):
             for field in ('number_of_groups', 'number_of_cache_mirrors'):
                 if field in answer:
                     result['summary'][field] = text(answer[field])
+    if on and result['running'] and 'interfaces' not in result['unread']:
+        result['waiting'] = waiting({row['interface'] for row in result['interfaces']}, names, conf)
     # pimctl ends with an error (refused) where no pimd answers at its socket, one killed having left it there
     if not result['running'] and result['error'] != 'refused':
         result['running'] = None

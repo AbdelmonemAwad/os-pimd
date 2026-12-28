@@ -7,7 +7,8 @@
  # least switched on - pimd does not start with fewer - and, as a candidate, the candidate's interface one
  # of them. Otherwise a boot, the Services page's Start or an update would start the pimd that Apply
  # refused. The file is named, so the package's build-time default location of pimd.conf does not decide
- # which file it reads.
+ # which file it reads. Before each start setup.sh leaves out of the file the interfaces that have no IPv4
+ # address yet: with one of them in it pimd would end.
  #}
 {% set chosen = helpers.toList('OPNsense.Pimd.interfaces.interface')|selectattr('enabled', 'equalto', '1')|selectattr('interface')|map(attribute='interface')|unique|list %}
 {% set general = OPNsense.Pimd.general if helpers.exists('OPNsense.Pimd.general') else {} %}
@@ -15,6 +16,7 @@
 {% if general.enabled|default('0') == '1' and chosen|length >= 2 and candidate_ok %}
 pimd_enable="YES"
 pimd_flags="-f /usr/local/etc/pimd.conf"
+pimd_setup="/usr/local/opnsense/scripts/pimd/setup.sh"
 {% else %}
 pimd_enable="NO"
 {% endif %}
