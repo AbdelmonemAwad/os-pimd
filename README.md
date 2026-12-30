@@ -370,6 +370,10 @@ as the machines had no way to a repository:
 
 A restart was not tried there, as a live system keeps nothing over it.
 
+On the second XGS 3300, OPNsense 26.7.11, the same day at 05:53, with the plugin off and pimd by hand between
+F1 and the LAN bridge, the owner's rules alone: 250 datagrams sent and 0 received without pimd, and 1000 of
+1000 with it. The receiver's network card was in promiscuous mode, as its driver passes no group it has joined.
+
 Not tested: a lease of a real DHCP server or a real PPPoE login after pimd's start, and an update from the
 page's Update button or by `self-update.py` run by hand - see [Not yet, and why](#not-yet-and-why).
 
