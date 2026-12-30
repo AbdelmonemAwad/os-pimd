@@ -28,8 +28,9 @@ A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks th
 > a page that chooses the interfaces pimd runs on, each with its TTL threshold, and the rendezvous point;
 > pimd.conf written from a template; pimd run by configd as one of the firewall's services; its
 > neighbours, routes, rendezvous points and groups in the Status tab. Off by default. It has run on two lab
-> appliances, the second XGS 3300 and the XGS 136, from 2026-11-22 to 2026-12-28: what ran there, and
-> what did not, is under [What is tested](#what-is-tested).
+> appliances, the second XGS 3300 and the XGS 136, from 2026-11-22 to 2026-12-28, and on two plain
+> OPNsense machines on 2026-12-30: what ran there, and what did not, is under
+> [What is tested](#what-is-tested).
 
 <p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#self-check">Self-check</a> &middot; <a href="#licence">Licence</a></p>
 
@@ -97,10 +98,14 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 
 ## Not yet, and why
 
-- **a plain OPNsense** - a run of this part on a plain OPNsense VM, with a plain OPNsense as the
-  second PIM router, and the reference runs there (the module and the package, pimd between two
-  networks, IGMP's IP options, the reload): they wait on an elevated window on the lab's PC to start the
-  lab VMs.
+- **a rendezvous point on another firewall than the source's** - let the rendezvous point be the firewall
+  the sources are connected to. On another one, a receiver that had joined before the source began gets
+  nothing: 0 of 1500 datagrams between two OPNsense machines on 2026-12-30. The source's firewall sends
+  each datagram to the rendezvous point inside a PIM Register, and the kernel there takes it out on an
+  interface that pf has no record of. pf drops what arrives on such an interface before it reads a rule, so
+  no rule lets it in; pimd joins the source's own tree once it has seen the first one, which never comes. A receiver
+  that joins after the source began gets the stream, and with the rendezvous point on the source's
+  firewall both do. The newest pimd and FreeBSD, read on that day, do the same.
 - **photographs of the page** - it was opened and used in a browser on the XGS 136
   ([What is tested](#what-is-tested)); its photographs wait on the sitting at which the pages' are taken.
 - **an update from a release** - os-xgs-npu lists this plugin on its *Plugins* tab since 0.2.0-alpha.2.
@@ -335,9 +340,38 @@ Port6 without one, all three switched on in the Interfaces tab:
   other ends;
 - the plugin's settings were as before after it, and the self-check was clean.
 
-Not tested: a lease of a real DHCP server or a real PPPoE login after pimd's start, a plain OPNsense, and
-an update from the page's Update button or by `self-update.py` run by hand - see
-[Not yet, and why](#not-yet-and-why).
+On two plain OPNsense 26.7 machines, 2026-12-30, 05:25 to 05:45 - virtual machines on the lab's PC, each the
+live system of OPNsense's own serial image, with a source behind the first, a receiver behind the second and a
+link between the two; os-pimd 1.0.6 as released, and pimd 3.4.0 from OPNsense's package, put there by hand,
+as the machines had no way to a repository:
+
+- **before the plugin** - `ip_mroute` in the kernel; without pimd, 500 datagrams sent and 0 received;
+- **pimd by hand on both, with the owner's rules alone** - each lists the other as its neighbour, and 2000 of
+  2000 arrived through both. pf dropped no packet for its IP options on either, so IGMP's reports pass on a
+  plain OPNsense as well. 18 s after the receiver left, the group was gone. A TTL threshold of 16 on the
+  second, taken by a SIGHUP with the same pids: 800 sent at TTL 8, 0 received;
+- **the plugin on the first, from its package** - it started nothing and was off. A fixed rendezvous point with
+  no address, an interface twice and a TTL of 0 were refused, each on its field, and Apply with one interface
+  was refused too. With two: pimd, its six rules and its line in Services, and 1500 of 1500 through it and
+  through the second, which still ran pimd by hand. A threshold of 16 on the link: 0 of 500, and the stream
+  again with the threshold back at 1;
+- **the plugin on the second as well, from its source archive with `install/install.sh`**, both as candidates,
+  each with a route to the other's network - the first was elected for 224.0.0.0/4 and the second for
+  239.0.0.0/8. To 224.5.5.5, whose rendezvous point is the source's own firewall, 700 of 700. To 239.1.1.1,
+  whose point is the other one, 0 of 1500: the first line of [Not yet, and why](#not-yet-and-why). With pf
+  switched off there for one run, 552 of 700;
+- **which of the two came first**, with a fixed point and pimd by hand - on the source's firewall: 600 of 600
+  with the receiver there first, and every datagram from its join on with the receiver 5 s after the source.
+  On the other firewall: 0 of 600 with the receiver first, and 351 of 381 from the first one it got with the
+  receiver second;
+- **the end** - the self-check switched nothing off on either; Services' stop, start and restart; off and Apply:
+  pimd stopped, no rules. `pkg delete` on the first and `install/uninstall.sh` on the second left none of the
+  plugin's files.
+
+A restart was not tried there, as a live system keeps nothing over it.
+
+Not tested: a lease of a real DHCP server or a real PPPoE login after pimd's start, and an update from the
+page's Update button or by `self-update.py` run by hand - see [Not yet, and why](#not-yet-and-why).
 
 ## Installation
 
