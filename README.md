@@ -388,14 +388,14 @@ as the machines had no way to a repository:
 
 A restart was not tried there, as a live system keeps nothing over it.
 
-On the same two machines, 2026-12-31, 11:21 to 11:43 - the rendezvous point fixed, on the receivers' firewall or on
+On the same two machines, 2026-12-31, 11:21 to 12:11 - the rendezvous point fixed, on the receivers' firewall or on
 the source's, 600 datagrams of 600 bytes at 50 a second to a group of its own each time, once with the receiver there
 3 s before the source and once with the receiver 5 s after it:
 
 | pimd | point on | receiver first | receiver second |
 |---|---|---|---|
 | the package's | the receivers' firewall | 0 of 600 | 348 |
-| the plugin's build | the receivers' firewall | 598 of 600, five times of five | 348 to 352 |
+| the plugin's build | the receivers' firewall | 598 of 600, seven times of seven | 348 to 352 |
 | the package's | the source's firewall | 600 of 600 | 302 |
 | the plugin's build | the source's firewall | 600 of 600, twice of twice | 304 and 309 |
 
@@ -416,15 +416,15 @@ the source's, 600 datagrams of 600 bytes at 50 a second to a group of its own ea
 pimd's own regression lab (its `test/lab.sh`, on FreeBSD 15.1, the netlink back end), run the same day with the changed
 source: the nine scenarios about rendezvous points, Registers, the keepalive timer and shared networks all passed.
 
-On two appliances the same day, 11:47 to 11:53, OPNsense 26.7.11 - the source behind the XGS 136, the rendezvous point on
+On two appliances the same day, 11:47 to 12:12, OPNsense 26.7.11 - the source behind the XGS 136, the rendezvous point on
 the second XGS 3300 and the receiver on its LAN; 1.0.6 first, then this version installed over it while pimd ran:
 
 | | receiver first | receiver second |
 |---|---|---|
 | 1.0.6 | 0 of 600 | 331 |
-| this version | 598 of 600 | 340 |
+| this version | 598 of 600, twice of twice | 334 and 340 |
 
-- **faster streams**, the receiver first: 7,997 of 8,000 at 1,000 datagrams a second and 15,994 of 16,000 at 2,000, each
+- **faster streams**, the receiver first: 7,998 of 8,000 at 1,000 datagrams a second and 15,996 of 16,000 at 2,000, each
   without a gap from the first one that arrived;
 - **from the page** on the XGS 3300: stop, start and restart at its head; off and Apply: pimd and its rules gone; on and
   Apply: both back;
