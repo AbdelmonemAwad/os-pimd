@@ -30,7 +30,7 @@
 #   licence       BSD2CLAUSE, licenselogic single
 #   www           PLUGIN_WWW, or this repository on GitHub
 #   category      -c, or PLUGIN_CATEGORY, or misc (metadata only; see below)
-#   abi/arch      FreeBSD:*:*, because src/ holds no compiled object; see below
+#   abi/arch      this machine's, because src/ holds a compiled object; see below
 #   deps          origin and version looked up with pkg, never guessed
 #   annotations   the product_* set OPNsense reads
 #
@@ -171,8 +171,9 @@ mkdir -p "${STAGE}${PREFIX}" "${META}"
 # cannot be taken from the checkout, and install/install.sh does not take it from there
 # either: it names the files that need the bit and chmods them. The rule below is that
 # same decision made from the file itself instead of from a list that can fall behind:
-# a file whose first two bytes are #! is run, and gets 0755; everything else is read, and
-# gets 0644. On this repository that selects exactly the set install/install.sh names.
+# a file whose first two bytes are #!, or which is a compiled program, is run, and gets
+# 0755; everything else is read, and gets 0644. On this repository that selects exactly
+# the set install/install.sh names.
 #
 # Ownership goes into the plist rather than through chown, so that the build needs no root
 # and pkg still installs every file owned by root:wheel.
@@ -209,8 +210,9 @@ while read -r rel; do
 	cp -p "${from}" "${to}"
 	if [ "$(head -c 4 "${from}" | od -A n -t x1 | tr -d ' ')" = "7f454c46" ]; then
 		COMPILED="${COMPILED} ${rel}"
-	fi
-	if [ "$(head -c 2 "${from}")" = "#!" ]; then
+		chmod 0755 "${to}"
+		echo "${PREFIX}/${rel}" >> "${WORK}/exec"
+	elif [ "$(head -c 2 "${from}")" = "#!" ]; then
 		chmod 0755 "${to}"
 		echo "${PREFIX}/${rel}" >> "${WORK}/exec"
 	else
@@ -224,14 +226,12 @@ done < "${WORK}/files"
 # OPNsense builds its own plugins once per release and stamps each with the concrete ABI
 # of that release - os-smart on 26.7 is FreeBSD:15:amd64 - because the whole set is
 # rebuilt when the release moves. A package built out of tree is not rebuilt by anybody,
-# so a concrete ABI would write an expiry date into it for no reason: this plugin is PHP,
-# Python, XML, Volt and JavaScript, and none of that is compiled against anything.
-# FreeBSD:*:* says exactly that, and it is not a novelty - os-abuseipdb, a third-party
-# OPNsense plugin, ships FreeBSD:*:* and installs and runs on this machine although it
-# was built on FreeBSD 14.
+# so a concrete ABI writes an expiry date into it. FreeBSD:*:* is for a plugin that is PHP,
+# Python, XML, Volt and JavaScript, none of which is compiled against anything.
 #
-# If src/ ever does get a compiled object, the claim stops being true, so it is checked
-# rather than assumed, and the package is then stamped with this machine's real ABI.
+# This one has a compiled object since 1.0.7, its own build of pimd, so its package is
+# stamped with this machine's real ABI. That is looked for rather than assumed: without
+# such a file in src/ the package is FreeBSD:*:* again.
 if [ -n "${COMPILED}" ]; then
 	PKGABI=$(pkg config ABI)
 	PKGARCH=$(pkg config ALTABI)

@@ -32,7 +32,7 @@ A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks th
 > OPNsense machines on 2026-12-30: what ran there, and what did not, is under
 > [What is tested](#what-is-tested).
 
-<p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#self-check">Self-check</a> &middot; <a href="#licence">Licence</a></p>
+<p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#the-engine">The engine</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#self-check">Self-check</a> &middot; <a href="#licence">Licence</a></p>
 
 ## What it does
 
@@ -40,9 +40,10 @@ A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks th
 default. Its way was settled on 2026-11-20 from the sources
 of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 
-- **the engine** - pimd 3.4.0, from OPNsense's own package `pimd`, with its rc script and `pimctl`, used
-  as they are. IPv4 only: pimd routes no IPv6 multicast. OPNsense's kernel carries `MROUTING`, the
-  multicast forwarding pimd needs;
+- **the engine** - pimd 3.4.0. Its rc script and `pimctl` are those of OPNsense's own package `pimd`; the
+  pimd they start is the plugin's own build of the same source with one change, so that a stream reaches
+  its receivers with the rendezvous point on any of the firewalls ([The engine](#the-engine)). IPv4 only:
+  pimd routes no IPv6 multicast. OPNsense's kernel carries `MROUTING`, the multicast forwarding pimd needs;
 - **the interfaces** - the Interfaces tab: each interface pimd runs on, switched on or off, with its
   **TTL threshold** - a multicast packet leaves by it only with a TTL above the value, 1 by default as in
   pimd. pimd.conf starts with `no phyint`, so pimd runs on these and on no other: os-xgs-npu's internal
@@ -59,7 +60,8 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 - **the rendezvous point** - Settings: a fixed address (`rp-address`), the same on every PIM router of the
   networks, or this firewall as a candidate (`bsr-candidate` and `rp-candidate` on one of the chosen
   interfaces), elected by the bootstrap router mechanism; with the groups it serves, every group
-  (224.0.0.0/4) when left empty. The source-specific range 232.0.0.0/8 needs none;
+  (224.0.0.0/4) when left empty. It may be the firewall of the sources, of the receivers or a third one.
+  The source-specific range 232.0.0.0/8 needs none;
 - **the service** - pimd started, stopped and restarted by configd through the package's rc script, in
   OPNsense's Services list and its widget, and at the head of the page. Apply is OPNsense's reconfigure:
   pimd stopped, the filter reloaded, `/usr/local/etc/pimd.conf` and `/etc/rc.conf.d/pimd` written from
@@ -86,6 +88,25 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
   table `pimctl` gave no answer for says why in its place, and its card has no number: it is not shown
   as an empty one.
 
+## The engine
+
+The firewall of a source sends each datagram of a new stream to the rendezvous point inside a PIM Register. On
+the rendezvous point the kernel takes it out on an interface that pf has no record of, and pf drops what arrives
+on such an interface before it reads a rule. pimd 3.4.0 fetches the stream from its source once it has seen the
+first of these datagrams, which never comes: where the rendezvous point is another firewall than the source's, a
+receiver that had joined before the source began gets nothing.
+
+The plugin's build fetches the stream at the first Register itself, as RFC 7761 (4.4.2) has it, where a receiver
+waits for it. The stream then comes from its source by the shortest path, an interface pf knows and the owner's rules
+decide. The change is one condition: [`switch-on-register.diff`](src/opnsense/scripts/pimd/engine/switch-on-register.diff).
+
+- **which pimd runs** - `scripts/pimd/engine.sh` names it at each start: this build while the installed package is
+  pimd 3.4.0, on FreeBSD 15 and amd64; the package's own otherwise. A newer pimd of OPNsense's runs from the first
+  start after its update.
+- **where it comes from** - `tools/build-engine.sh` makes it on FreeBSD 15.1 from the archive FreeBSD's port names,
+  and says its digest. The checks make it anew for each change here and compare it with the file in this
+  repository, byte for byte.
+
 ## What it does not do
 
 - **no IPv6 multicast** - pimd is IPv4 only, and pim6sd is not planned here;
@@ -98,14 +119,6 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 
 ## Not yet, and why
 
-- **a rendezvous point on another firewall than the source's** - let the rendezvous point be the firewall
-  the sources are connected to. On another one, a receiver that had joined before the source began gets
-  nothing: 0 of 1500 datagrams between two OPNsense machines on 2026-12-30. The source's firewall sends
-  each datagram to the rendezvous point inside a PIM Register, and the kernel there takes it out on an
-  interface that pf has no record of. pf drops what arrives on such an interface before it reads a rule, so
-  no rule lets it in; pimd joins the source's own tree once it has seen the first one, which never comes. A receiver
-  that joins after the source began gets the stream, and with the rendezvous point on the source's
-  firewall both do. The newest pimd and FreeBSD, read on that day, do the same.
 - **photographs of the page** - it was opened and used in a browser on the XGS 136
   ([What is tested](#what-is-tested)); its photographs wait on the sitting at which the pages' are taken.
 - **an update from a release** - os-xgs-npu lists this plugin on its *Plugins* tab since 0.2.0-alpha.2.
@@ -119,15 +132,20 @@ of pimd 3.4.0, FreeBSD's port and OPNsense 26.7:
 
 ## What is tested
 
-Away from an appliance - the checks, last run on 2026-12-28 under Python 3.14, PHP 8.5 and node 24:
+Away from an appliance - the checks, last run on 2026-12-31 under Python 3.14, PHP 8.5 and node 24:
 
-- **the templates** - `tools/test-template.py`, 21 checks, Jinja2 as configd renders it with a stand-in of
+- **the templates** - `tools/test-template.py`, 22 checks, Jinja2 as configd renders it with a stand-in of
   OPNsense's template helpers: `+TARGETS`, off writing nothing but the header and NO, `no phyint` first,
   one phyint line for each interface switched on by its device - a VLAN among them - with its TTL
   threshold, the fixed address with and without its groups, the candidate with and without its group
   prefix - the prefix on a line of its own, as pimd 3.4.0 reads it - the switch YES with two interfaces
   and NO with one, with one twice, or with one switched off, YES for a candidate on one of them and NO for
-  one whose interface is not switched on or not given;
+  one whose interface is not switched on or not given, and the pimd to start named with YES and with NO;
+- **the pimd that runs** - `tools/test-engine.py`, 27 checks, with stand-ins for the system's programs: the plugin's
+  build with the package 3.4.0 on FreeBSD 15 amd64; the package's own with another version, another FreeBSD or
+  another machine, and where the build is missing, does not start or says another version; the one that runs
+  already before either, so that a stop finds it; and the build itself, a FreeBSD program without a path of the
+  machine it was made on;
 - **the interfaces pimd starts with** - `tools/test-setup.py`, 13 checks: the line of an interface without an
   IPv4 address, or that is not there, a comment, and a line again when it has one; the others and the rest
   of the file as they are; the file written only when a line changes, and nothing left beside it;
@@ -154,7 +172,7 @@ Away from an appliance - the checks, last run on 2026-12-28 under Python 3.14, P
 - **the page's script** - `tools/test-page.py`, 31 checks: parsed by node, its markup, its tables and its
   API calls in step, what the cards and the tables say - running, not running, off, an interface waited for,
   a table with no answer, pimd not to be asked - and the self-check's line above the tabs;
-- **the installation** - `tools/test-install.py`, 48 checks, the installer, the removal, the package's
+- **the installation** - `tools/test-install.py`, 49 checks, the installer, the removal, the package's
   scripts and `place-menu.sh` in a temporary root: every file laid down with its mode and taken away, the
   menu at XGS 69 or under Services, nothing copied with a syntax error, the package `pimd` installed when
   missing and removed only when the installer installed it and nothing else needs it, OPNsense's
@@ -162,9 +180,9 @@ Away from an appliance - the checks, last run on 2026-12-28 under Python 3.14, P
   laid down and before the Apply, the Apply in its order, pimd not started with one interface or a
   candidate's interface not switched on, pimd started where a save of config.xml is under way as the
   settings are read, pimd stopped before anything goes, nothing done by the old package in an upgrade,
-  every configd action asked for in the plugin's actions file, and its stop
+  every configd action asked for in the plugin's actions file, its stop
   action against a stand-in that answers as rc.subr does: OK with nothing to stop, an error with a pimd
-  that does not stop;
+  that does not stop, and its restart a stop and a start of their own;
 - **how a release is laid down** (2026-12-27) - `tools/test-copy-files.py`, 41 checks: each file whole, by a
   rename, and none of them where the disk has no room for all; the release keys it holds and no other; and what
   the package's removal takes of a release installed over it;
@@ -358,7 +376,7 @@ as the machines had no way to a repository:
 - **the plugin on the second as well, from its source archive with `install/install.sh`**, both as candidates,
   each with a route to the other's network - the first was elected for 224.0.0.0/4 and the second for
   239.0.0.0/8. To 224.5.5.5, whose rendezvous point is the source's own firewall, 700 of 700. To 239.1.1.1,
-  whose point is the other one, 0 of 1500: the first line of [Not yet, and why](#not-yet-and-why). With pf
+  whose point is the other one, 0 of 1500: what [the engine](#the-engine) of 1.0.7 mends. With pf
   switched off there for one run, 552 of 700;
 - **which of the two came first**, with a fixed point and pimd by hand - on the source's firewall: 600 of 600
   with the receiver there first, and every datagram from its join on with the receiver 5 s after the source.
@@ -370,7 +388,49 @@ as the machines had no way to a repository:
 
 A restart was not tried there, as a live system keeps nothing over it.
 
-On the second XGS 3300, OPNsense 26.7.11, the same day at 05:53, with the plugin off and pimd by hand between
+On the same two machines, 2026-12-31, 11:21 to 12:11 - the rendezvous point fixed, on the receivers' firewall or on
+the source's, 600 datagrams of 600 bytes at 50 a second to a group of its own each time, once with the receiver there
+3 s before the source and once with the receiver 5 s after it:
+
+| pimd | point on | receiver first | receiver second |
+|---|---|---|---|
+| the package's | the receivers' firewall | 0 of 600 | 348 |
+| the plugin's build | the receivers' firewall | 598 of 600, seven times of seven | 348 to 352 |
+| the package's | the source's firewall | 600 of 600 | 302 |
+| the plugin's build | the source's firewall | 600 of 600, twice of twice | 304 and 309 |
+
+- **the first two of the 600** go out inside Registers and end in pf on the rendezvous point; the stream is there from
+  the third on, 40 ms after the source began. In two more runs the receiver stopped a moment before the source did:
+  they had every datagram from the third to that moment;
+- **the receiver second** has what is sent after it asked. With the point on its own firewall 19 to 31 of those are
+  lost at the change from the rendezvous point's tree to the source's, whichever pimd runs; with the point on the
+  source's none is, and the stream begins about a second later;
+- **the first seconds after a start** are pimd's own: with the point on the source's firewall and both started 5 s
+  before, neither pimd gave the receiver anything. 45 s after the two had become neighbours both gave all;
+- **1.0.6 to this version while pimd ran**, on the first from the package and on the second with `install/install.sh`, as a
+  self-update runs it: the package's pimd stopped, the plugin's build in its place, the settings kept;
+- **the service** on both: Services' stop, start and restart; off and Apply: pimd stopped; on and Apply: it runs; a
+  pimd of the package's started by hand, and the plugin's build after a restart; with a package that says 3.4.1, the
+  package's own named for the next start; the self-check clean.
+
+pimd's own regression lab (its `test/lab.sh`, on FreeBSD 15.1, the netlink back end), run the same day with the changed
+source: the nine scenarios about rendezvous points, Registers, the keepalive timer and shared networks all passed.
+
+On two appliances the same day, 11:47 to 12:12, OPNsense 26.7.11 - the source behind the XGS 136, the rendezvous point on
+the second XGS 3300 and the receiver on its LAN; 1.0.6 first, then this version installed over it while pimd ran:
+
+| | receiver first | receiver second |
+|---|---|---|
+| 1.0.6 | 0 of 600 | 331 |
+| this version | 598 of 600, twice of twice | 334 and 340 |
+
+- **faster streams**, the receiver first: 7,998 of 8,000 at 1,000 datagrams a second and 15,996 of 16,000 at 2,000, each
+  without a gap from the first one that arrived;
+- **from the page** on the XGS 3300: stop, start and restart at its head; off and Apply: pimd and its rules gone; on and
+  Apply: both back;
+- **the removal** on both: nothing of the plugin's left, the package `pimd` removed with it.
+
+On the second XGS 3300, OPNsense 26.7.11, on 2026-12-30 at 05:53, with the plugin off and pimd by hand between
 F1 and the LAN bridge, the owner's rules alone: 250 datagrams sent and 0 received without pimd, and 1000 of
 1000 with it. The receiver's network card was in promiscuous mode, as its driver passes no group it has joined.
 
@@ -389,7 +449,7 @@ sh install/install.sh
 ```
 
 It checks the PHP with `php -l` and the Python with `py_compile` before anything is copied, installs
-OPNsense's package `pimd` when it is not there, copies `src/` onto `/usr/local`, puts the page in the menu
+OPNsense's package `pimd` when it is not there - its rc script and `pimctl` are used - copies `src/` onto `/usr/local`, puts the page in the menu
 (`place-menu.sh`: XGS with os-xgs-npu, Services without), runs OPNsense's migrations for this plugin's
 model alone, as the package's post-install does, and does what the page's Apply does. pimd does not run
 until it is turned on in Settings with two interfaces and applied. Safe to run again: the settings in
@@ -434,8 +494,8 @@ keeps or leaves as its owner chose.
 | PIM and IGMP rules | No pass rule for PIM and IGMP is registered: pimd still runs, and what reaches it is what the owner's rules let in. The page says so above its tabs. | The rules as OPNsense's own classes write them (each a quick pass for PIM or IGMP on its own interface, IGMP's with allow-opts), and the firewall class they are registered with. |
 
 Also looked at, each a warning in the system log that switches nothing off: what an Apply uses of OPNsense's,
-the filter's reload among it, and while PIM is on the package's `pimd` and `pimctl` (`pimd`), which the service and
-the Status tab run.
+the filter's reload among it, and while PIM is on the package's rc script, `pimctl` and `pimd` (`pimd`), which
+the service and the Status tab rest on.
 
 What cannot be looked at for a while - a library of PHP's or Python's left out in the middle of an
 update, the firewall short of memory or room - is no failure: every part stays as it is, on or off,
@@ -452,4 +512,5 @@ reaches anyone.
 
 ## Licence
 
-BSD 2-Clause - see [LICENSE](LICENSE).
+BSD 2-Clause - see [LICENSE](LICENSE). The build of pimd it carries is under pimd's own licences:
+[`engine/LICENSE`](src/opnsense/scripts/pimd/engine/LICENSE).

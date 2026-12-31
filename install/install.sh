@@ -32,10 +32,10 @@ done
 rm -rf "${PYC}"
 trap - EXIT
 
-# The engine: pimd 3.4.0, from OPNsense's own package pimd, with its rc script and
-# pimctl. Installed here when it is not there, and marked so: the removal takes it away again only when
-# this installed it and no other package needs it. Without it the page says pimctl is missing and pimd
-# cannot start.
+# OPNsense's own package pimd: its rc script and pimctl, and pimd itself where the plugin's own build of it
+# (scripts/pimd/engine/pimd) does not take its place - scripts/pimd/engine.sh says when. Installed here when
+# it is not there, and marked so: the removal takes it away again only when this installed it and no other
+# package needs it. Without it the page says pimctl is missing and pimd cannot start.
 install -d -m 0755 /usr/local/share/os-pimd
 if ! pkg info -e pimd > /dev/null 2>&1; then
     if pkg install -y pimd > /dev/null 2>&1; then
@@ -50,6 +50,8 @@ fi
 sh "${HERE}/install/copy-files.sh" "${HERE}/src" /usr/local/ os-pimd
 chmod 644 /usr/local/opnsense/scripts/pimd/release-keys/*.pub
 chmod 755 /usr/local/opnsense/scripts/pimd/*.py /usr/local/opnsense/scripts/pimd/place-menu.sh
+# copy-files.sh makes what begins with #! a program; this one is compiled
+chmod 755 /usr/local/opnsense/scripts/pimd/engine/pimd
 chmod 644 /usr/local/opnsense/scripts/pimd/i18n/ui/source.json /usr/local/opnsense/scripts/pimd/menu/*.xml
 chmod 644 /usr/local/etc/inc/plugins.inc.d/pimd.inc \
     /usr/local/opnsense/service/conf/actions.d/actions_pimd.conf \

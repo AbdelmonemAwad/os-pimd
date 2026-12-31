@@ -29,7 +29,8 @@ name: checks
 # And what this plugin adds: the templates that write pimd.conf and pimd's rc.conf.d switch,
 # rendered as configd renders them; the Status tab's script against a stand-in pimctl answering
 # as pimd 3.4.0 does; the firewall hook against each OPNsense's method names; the model's own
-# checks; the page's API and its script; and the install and removal run in a temporary root.
+# checks; the page's API and its script; and the install and removal run in a temporary root. And its own
+# build of pimd, made again from pimd's source.
 
 on:
   push:
@@ -77,6 +78,11 @@ jobs:
       - name: The interfaces pimd starts with
         run: python3 tools/test-setup.py
 
+      # engine.sh, which names the pimd that the rc script runs: the plugin's own build while the package
+      # is pimd 3.4.0, the package's otherwise, and the one that runs before either.
+      - name: The pimd that runs
+        run: python3 tools/test-engine.py
+
       # status.py against a stand-in pimctl that answers as pimd 3.4.0's -j does (every address a
       # documentation one): the five tables, nulls, a refused table, pimctl missing or stuck.
       - name: The Status tab's script
@@ -108,6 +114,41 @@ jobs:
       # rc script.
       - name: Install, removal and menu, in a temporary root
         run: python3 tools/test-install.py
+
+  # The plugin's own build of pimd is a compiled file in the tree, so it is held to its source: built again on
+  # the FreeBSD the firewall runs, from the archive of pimd 3.4.0 that FreeBSD's port names and the one change
+  # beside it, the same bytes have to come out (tools/build-engine.sh).
+  engine:
+    name: engine from its source
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: pimd built on FreeBSD 15.1
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: '15.1'
+          prepare: |
+            pkg install -y autoconf automake
+          run: |
+            set -eu
+            freebsd-version -ku; cc --version | head -1; pkg info -E autoconf automake
+            mkdir built
+            sh tools/build-engine.sh -o built/pimd -k built/with
+
+      - name: The engine in the tree is what its source gives
+        run: |
+          sha256sum built/pimd src/opnsense/scripts/pimd/engine/pimd
+          cmp built/pimd src/opnsense/scripts/pimd/engine/pimd
+
+      # where the two differ: the program and what it was built with, to find out why
+      - name: What was built, where it is another program
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: engine-built
+          path: built
+          retention-days: 5
 
   syntax:
     name: syntax
@@ -234,6 +275,10 @@ jobs:
   # plugin-headers workflow, the same for every plugin.
   headers:
     uses: AbdelmonemAwad/os-xgs-npu/.github/workflows/plugin-headers.yml@main
+    with:
+      # pimd's own source, with the one change made to it: under pimd's licences, engine/LICENSE beside it
+      exclude: |
+        src/opnsense/scripts/pimd/engine/switch-on-register.diff
 
   # selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
   # The self-check at boot and after updates, and its safe mode (os-xgs-npu's docs/selfcheck.md): the kit's

@@ -8,7 +8,9 @@
  # of them. Otherwise a boot, the Services page's Start or an update would start the pimd that Apply
  # refused. The file is named, so the package's build-time default location of pimd.conf does not decide
  # which file it reads. Before each start setup.sh leaves out of the file the interfaces that have no IPv4
- # address yet: with one of them in it pimd would end.
+ # address yet: with one of them in it pimd would end. The program is the one engine.sh names, asked at
+ # each run of the rc script: the plugin's own build of pimd 3.4.0, or the package's - with the switch at
+ # NO as well, for the stop of one that still runs.
  #}
 {% set chosen = helpers.toList('OPNsense.Pimd.interfaces.interface')|selectattr('enabled', 'equalto', '1')|selectattr('interface')|map(attribute='interface')|unique|list %}
 {% set general = OPNsense.Pimd.general if helpers.exists('OPNsense.Pimd.general') else {} %}
@@ -20,3 +22,4 @@ pimd_setup="/usr/local/opnsense/scripts/pimd/setup.sh"
 {% else %}
 pimd_enable="NO"
 {% endif %}
+pimd_program="$(/usr/local/opnsense/scripts/pimd/engine.sh 2>/dev/null)"

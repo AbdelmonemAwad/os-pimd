@@ -14,7 +14,7 @@
    "looks": "The rules as OPNsense's own classes write them (each a quick pass for PIM or IGMP on its own interface, IGMP's with allow-opts), and the firewall class they are registered with."
   }
  },
- "warnings": "Also looked at, each a warning in the system log that switches nothing off: what an Apply uses of OPNsense's,\nthe filter's reload among it, and while PIM is on the package's `pimd` and `pimctl` (`pimd`), which the service and\nthe Status tab run.",
+ "warnings": "Also looked at, each a warning in the system log that switches nothing off: what an Apply uses of OPNsense's,\nthe filter's reload among it, and while PIM is on the package's rc script, `pimctl` and `pimd` (`pimd`), which\nthe service and the Status tab rest on.",
  "contract": {
   "classes:OPNsense\\Firewall\\Plugin": "rules"
  },

@@ -159,9 +159,10 @@ jobs:
       - name: Build the package on FreeBSD
         uses: vmactions/freebsd-vm@v1
         with:
-          # The FreeBSD the firewall runs: OPNsense 26.7 is FreeBSD 15.1. The package is
-          # architecture-independent PHP, Python and XML, so this decides the recorded
-          # ABI rather than any compiled code.
+          # The FreeBSD the firewall runs: OPNsense 26.7 is FreeBSD 15.1. The package has one
+          # compiled file, the plugin's own build of pimd, which the checks hold to its source
+          # (checks.yml's engine); it is packed here as it is, and this decides the ABI the
+          # package is stamped with.
           release: '15.1'
           # Only the names are listed; the values come from the job environment above.
           envs: 'PRODUCT_ABI'
