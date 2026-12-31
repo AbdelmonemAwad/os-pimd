@@ -22,14 +22,15 @@
 
 A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks that need multicast routing beyond an IGMP proxy.
 
-> **1.0.6, the latest release (2026-12-29); 1.0.0 was the first (2026-12-02).** 1.0.6 runs pimd on the
-> interfaces that have an IPv4 address and takes the others when they get one; 1.0.5 says when pimd ended
-> right after its start and which table was not read. The first part is here:
+> **1.0.7, the latest release (2026-12-31); 1.0.0 was the first (2026-12-02).** 1.0.7 brings a stream to
+> the receivers that joined before its source began, with the rendezvous point on any of the firewalls;
+> 1.0.6 runs pimd on the interfaces that have an IPv4 address and takes the others when they get one. The
+> first part is here:
 > a page that chooses the interfaces pimd runs on, each with its TTL threshold, and the rendezvous point;
 > pimd.conf written from a template; pimd run by configd as one of the firewall's services; its
 > neighbours, routes, rendezvous points and groups in the Status tab. Off by default. It has run on two lab
-> appliances, the second XGS 3300 and the XGS 136, from 2026-11-22 to 2026-12-28, and on two plain
-> OPNsense machines on 2026-12-30: what ran there, and what did not, is under
+> appliances, the second XGS 3300 and the XGS 136, from 2026-11-22 to 2026-12-31, and on two plain
+> OPNsense machines on 2026-12-30 and 31: what ran there, and what did not, is under
 > [What is tested](#what-is-tested).
 
 <p align="center"><b>Contents:</b> <a href="#what-it-does">What it does</a> &middot; <a href="#the-engine">The engine</a> &middot; <a href="#what-it-does-not-do">What it does not do</a> &middot; <a href="#not-yet-and-why">Not yet, and why</a> &middot; <a href="#what-is-tested">What is tested</a> &middot; <a href="#installation">Installation</a> &middot; <a href="#updates">Updates</a> &middot; <a href="#where-it-fits">Where it fits</a> &middot; <a href="#self-check">Self-check</a> &middot; <a href="#licence">Licence</a></p>
