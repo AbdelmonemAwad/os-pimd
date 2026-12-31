@@ -262,6 +262,10 @@ jobs:
   # plugin-headers workflow, the same for every plugin.
   headers:
     uses: AbdelmonemAwad/os-xgs-npu/.github/workflows/plugin-headers.yml@main
+    with:
+      # pimd's own source, with the one change made to it: under pimd's licences, engine/LICENSE beside it
+      exclude: |
+        src/opnsense/scripts/pimd/engine/switch-on-register.diff
 
   # selfcheck: begin - written by os-xgs-npu's tools/selfcheck/generate.py from selfcheck.json
   # The self-check at boot and after updates, and its safe mode (os-xgs-npu's docs/selfcheck.md): the kit's
