@@ -132,10 +132,21 @@ jobs:
             pkg install -y autoconf automake
           run: |
             set -eu
-            sh tools/build-engine.sh -o /tmp/pimd
-            sha256 /tmp/pimd src/opnsense/scripts/pimd/engine/pimd
-            cmp /tmp/pimd src/opnsense/scripts/pimd/engine/pimd
+            freebsd-version -ku; cc --version | head -1; pkg info -E autoconf automake
+            mkdir built
+            sh tools/build-engine.sh -o built/pimd -k built/with
+            sha256 built/pimd src/opnsense/scripts/pimd/engine/pimd
+            cmp built/pimd src/opnsense/scripts/pimd/engine/pimd
             echo "the engine in the tree is what its source gives"
+
+      # where the two differ: the program and what it was built with, to find out why
+      - name: What was built, where it is another program
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: engine-built
+          path: built
+          retention-days: 5
 
   syntax:
     name: syntax

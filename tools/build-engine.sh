@@ -12,9 +12,11 @@
 # Build the plugin's own pimd, src/opnsense/scripts/pimd/engine/pimd: pimd 3.4.0 from its maker's source,
 # with the one change in engine/switch-on-register.diff beside it.
 #
-#   sh tools/build-engine.sh [-o FILE] [-s SOURCE.tar.gz]
+#   sh tools/build-engine.sh [-o FILE] [-s SOURCE.tar.gz] [-k DIR]
 #     -o  where to leave the program (default: pimd in the current directory)
 #     -s  the source archive, already here; it is fetched otherwise
+#     -k  keep there what the build was made from and with, to compare two builds: the object files,
+#         config.h, config.log, and make's own lines
 #
 # On FreeBSD 15.1 amd64, the system the firewall runs, with autoconf and automake from its packages: the
 # compiler is the system's own, and no path or date of the machine goes into the program, so the same source
@@ -30,12 +32,14 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CHANGE=${ROOT}/src/opnsense/scripts/pimd/engine/switch-on-register.diff
 OUT=$(pwd)/pimd
 SOURCE=
+KEEP=
 
-while getopts "o:s:" opt; do
+while getopts "o:s:k:" opt; do
 	case "${opt}" in
 	o)	OUT=$(cd "$(dirname "${OPTARG}")" && pwd)/$(basename "${OPTARG}") ;;
 	s)	SOURCE=$(cd "$(dirname "${OPTARG}")" && pwd)/$(basename "${OPTARG}") ;;
-	*)	echo "usage: sh tools/build-engine.sh [-o FILE] [-s SOURCE.tar.gz]" >&2; exit 2 ;;
+	k)	mkdir -p "${OPTARG}"; KEEP=$(cd "${OPTARG}" && pwd) ;;
+	*)	echo "usage: sh tools/build-engine.sh [-o FILE] [-s SOURCE.tar.gz] [-k DIR]" >&2; exit 2 ;;
 	esac
 done
 
@@ -61,7 +65,8 @@ run() {	# what it says is shown where it fails, and not otherwise
 run ./autogen.sh
 run env CFLAGS="-O2 -pipe -fstack-protector-strong -fno-strict-aliasing -ffile-prefix-map=${WORK}=." \
     ./configure --prefix=/usr/local --sysconfdir=/usr/local/etc --localstatedir=/var --enable-netlink
-run make -C src pimd
+run make -C src pimd V=1
+[ -z "${KEEP}" ] || cp src/*.o config.h config.log "${WORK}/log" "${KEEP}/"
 strip -o "${WORK}/pimd" src/pimd
 [ "$("${WORK}/pimd" -v | head -1)" = "pimd version ${VERSION}" ] || { echo "what was built does not say that it is pimd ${VERSION}" >&2; exit 1; }
 install -m 0755 "${WORK}/pimd" "${OUT}"
