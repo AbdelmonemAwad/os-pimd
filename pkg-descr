@@ -13,6 +13,18 @@ default.
 Plugin Changelog
 ================
 
+1.0.7
+
+* With the rendezvous point on another firewall than the source's, a
+  receiver that had joined before the source began got nothing. It gets
+  the stream now, whichever of the firewalls the point is on
+* The plugin brings its own build of pimd 3.4.0 for it, with one change,
+  and runs that while OPNsense's package is pimd 3.4.0, on FreeBSD 15
+  and amd64. With a newer pimd in the package, or on another system, the
+  package's own runs
+* Restart is a stop and a start now, so that it takes a newer pimd of
+  the package's as a start does
+
 1.0.6
 
 * pimd runs on the chosen interfaces that have an IPv4 address. One
