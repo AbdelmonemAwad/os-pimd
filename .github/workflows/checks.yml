@@ -124,7 +124,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: pimd built on FreeBSD 15.1 and compared
+      - name: pimd built on FreeBSD 15.1
         uses: vmactions/freebsd-vm@v1
         with:
           release: '15.1'
@@ -135,9 +135,11 @@ jobs:
             freebsd-version -ku; cc --version | head -1; pkg info -E autoconf automake
             mkdir built
             sh tools/build-engine.sh -o built/pimd -k built/with
-            sha256 built/pimd src/opnsense/scripts/pimd/engine/pimd
-            cmp built/pimd src/opnsense/scripts/pimd/engine/pimd
-            echo "the engine in the tree is what its source gives"
+
+      - name: The engine in the tree is what its source gives
+        run: |
+          sha256sum built/pimd src/opnsense/scripts/pimd/engine/pimd
+          cmp built/pimd src/opnsense/scripts/pimd/engine/pimd
 
       # where the two differ: the program and what it was built with, to find out why
       - name: What was built, where it is another program
