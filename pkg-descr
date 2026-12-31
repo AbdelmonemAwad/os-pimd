@@ -13,6 +13,11 @@ default.
 Plugin Changelog
 ================
 
+1.0.7
+
+* A stream reaches its receivers with the rendezvous point on any of the
+  firewalls
+
 1.0.6
 
 * pimd runs on the chosen interfaces that have an IPv4 address. One
