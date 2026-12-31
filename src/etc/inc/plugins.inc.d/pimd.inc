@@ -17,8 +17,9 @@
  * The start at boot is OPNsense's own: the template writes /etc/rc.conf.d/pimd with pimd_enable="YES"
  * while the plugin is on with settings pimd can start with (pimd_runs()), and
  * rc.syshook.d/start/20-freebsd starts every rc script so enabled - the package's
- * /usr/local/etc/rc.d/pimd among them, used as it is. Only where none of its interfaces had an IPv4
- * address then does pimd_address() start it, when one of them has got its own.
+ * /usr/local/etc/rc.d/pimd among them, used as it is, with the program scripts/pimd/engine.sh names.
+ * Only where none of its interfaces had an IPv4 address then does pimd_address() start it, when one of
+ * them has got its own.
  *
  * The rules are registered at every filter reload - never among the owner's rules in
  * Firewall: Rules, so turning the plugin off or removing it leaves nothing behind there - on each

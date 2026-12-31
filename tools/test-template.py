@@ -112,6 +112,9 @@ def lines(text):
     return [line for line in text.splitlines() if line and not line.startswith('#')]
 
 
+# the program is asked for whatever the switch says: a pimd that still runs is stopped by its path
+PROGRAM = 'pimd_program="$(/usr/local/opnsense/scripts/pimd/engine.sh 2>/dev/null)"'
+NO = ['pimd_enable="NO"', PROGRAM]
 ON = {'enabled': '1', 'rp_mode': 'static', 'rp_address': '192.0.2.1', 'rp_group': '', 'rp_interface': ''}
 TWO = [('1', 'lan', '1'), ('1', 'opt1', '16')]
 
@@ -121,8 +124,8 @@ check('+TARGETS: pimd.conf and the rc.conf.d switch', targets,
 
 off = config(dict(ON, enabled='0'), TWO)
 check('off: pimd.conf holds its header alone', lines(render('pimd.conf', off)), [])
-check('off: the switch says NO', lines(render('rc.conf.d', off)), ['pimd_enable="NO"'])
-check('no settings at all: NO', lines(render('rc.conf.d', '<opnsense><system/></opnsense>')), ['pimd_enable="NO"'])
+check('off: the switch says NO', lines(render('rc.conf.d', off)), NO)
+check('no settings at all: NO', lines(render('rc.conf.d', '<opnsense><system/></opnsense>')), NO)
 check('no settings at all: an empty pimd.conf', lines(render('pimd.conf', '<opnsense><system/></opnsense>')), [])
 
 on = config(ON, TWO + [('0', 'opt2', '1')])
@@ -131,9 +134,11 @@ check('on, a fixed address: no phyint, the two interfaces by device with their t
       ['no phyint', 'phyint igb1 enable ttl-threshold 1', 'phyint igb2 enable ttl-threshold 16', 'rp-address 192.0.2.1'])
 check('on: YES, the file named', lines(render('rc.conf.d', on)),
       ['pimd_enable="YES"', 'pimd_flags="-f /usr/local/etc/pimd.conf"',
-       'pimd_setup="/usr/local/opnsense/scripts/pimd/setup.sh"'])
-check('...and the script it runs before each start is there, to be run', open(os.path.join(
-    ROOT, 'src', 'opnsense', 'scripts', 'pimd', 'setup.sh'), encoding='utf-8').read(10), '#!/bin/sh\n')
+       'pimd_setup="/usr/local/opnsense/scripts/pimd/setup.sh"',
+       PROGRAM])
+for script in ('setup.sh', 'engine.sh'):
+    check('...and %s, which it runs, is there, to be run' % script, open(os.path.join(
+        ROOT, 'src', 'opnsense', 'scripts', 'pimd', script), encoding='utf-8').read(10), '#!/bin/sh\n')
 check('on, a fixed address with its groups', lines(render('pimd.conf', config(dict(ON, rp_group='239.0.0.0/8'), TWO)))[-1],
       'rp-address 192.0.2.1 239.0.0.0/8')
 check('on, a VLAN interface by its device name', lines(render('pimd.conf', config(ON, [('1', 'lan', '1'), ('1', 'opt2', '1')])))[2],
@@ -153,20 +158,20 @@ check('each line ends with a newline: the file is read line by line',
 
 one = config(ON, [('1', 'lan', '1')])
 check('one interface switched on: NO, pimd does not start with fewer than two', lines(render('rc.conf.d', one)),
-      ['pimd_enable="NO"'])
+      NO)
 check('one row kept as one element: read as a list of one', lines(render('pimd.conf', one))[:2],
       ['no phyint', 'phyint igb1 enable ttl-threshold 1'])
 check('one interface twice: counted once, NO', lines(render('rc.conf.d', config(ON, [('1', 'lan', '1'), ('1', 'lan', '2')]))),
-      ['pimd_enable="NO"'])
+      NO)
 check('two rows, one switched off: NO', lines(render('rc.conf.d', config(ON, [('1', 'lan', '1'), ('0', 'opt1', '1')]))),
-      ['pimd_enable="NO"'])
+      NO)
 check('a candidate on one of the interfaces switched on: YES', lines(render('rc.conf.d', config(candidate, TWO)))[0],
       'pimd_enable="YES"')
 check('a candidate whose interface is not switched on: NO, as Apply refuses it',
       lines(render('rc.conf.d', config(dict(candidate, rp_interface='opt2'), TWO + [('0', 'opt2', '1')]))),
-      ['pimd_enable="NO"'])
+      NO)
 check('a candidate with no interface: NO', lines(render('rc.conf.d', config(dict(candidate, rp_interface=''), TWO))),
-      ['pimd_enable="NO"'])
+      NO)
 
 print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)
 sys.exit(1 if failures else 0)

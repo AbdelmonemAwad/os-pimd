@@ -29,7 +29,8 @@ name: checks
 # And what this plugin adds: the templates that write pimd.conf and pimd's rc.conf.d switch,
 # rendered as configd renders them; the Status tab's script against a stand-in pimctl answering
 # as pimd 3.4.0 does; the firewall hook against each OPNsense's method names; the model's own
-# checks; the page's API and its script; and the install and removal run in a temporary root.
+# checks; the page's API and its script; and the install and removal run in a temporary root. And its own
+# build of pimd, made again from pimd's source.
 
 on:
   push:
@@ -77,6 +78,11 @@ jobs:
       - name: The interfaces pimd starts with
         run: python3 tools/test-setup.py
 
+      # engine.sh, which names the pimd that the rc script runs: the plugin's own build while the package
+      # is pimd 3.4.0, the package's otherwise, and the one that runs before either.
+      - name: The pimd that runs
+        run: python3 tools/test-engine.py
+
       # status.py against a stand-in pimctl that answers as pimd 3.4.0's -j does (every address a
       # documentation one): the five tables, nulls, a refused table, pimctl missing or stuck.
       - name: The Status tab's script
@@ -108,6 +114,28 @@ jobs:
       # rc script.
       - name: Install, removal and menu, in a temporary root
         run: python3 tools/test-install.py
+
+  # The plugin's own build of pimd is a compiled file in the tree, so it is held to its source: built again on
+  # the FreeBSD the firewall runs, from the archive of pimd 3.4.0 that FreeBSD's port names and the one change
+  # beside it, the same bytes have to come out (tools/build-engine.sh).
+  engine:
+    name: engine from its source
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: pimd built on FreeBSD 15.1 and compared
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: '15.1'
+          prepare: |
+            pkg install -y autoconf automake
+          run: |
+            set -eu
+            sh tools/build-engine.sh -o /tmp/pimd
+            sha256 /tmp/pimd src/opnsense/scripts/pimd/engine/pimd
+            cmp /tmp/pimd src/opnsense/scripts/pimd/engine/pimd
+            echo "the engine in the tree is what its source gives"
 
   syntax:
     name: syntax

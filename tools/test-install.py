@@ -285,14 +285,16 @@ with tempfile.TemporaryDirectory() as tmp:
           [box.check_started])
     check('install.sh: the modes', [box.mode(p) for p in (
         '/usr/local/opnsense/scripts/pimd/status.py', '/usr/local/opnsense/scripts/pimd/settings.py',
-        '/usr/local/opnsense/scripts/pimd/self-update.py', '/usr/local/opnsense/scripts/pimd/place-menu.sh', HOOK,
+        '/usr/local/opnsense/scripts/pimd/self-update.py', '/usr/local/opnsense/scripts/pimd/place-menu.sh',
+        '/usr/local/opnsense/scripts/pimd/engine.sh', '/usr/local/opnsense/scripts/pimd/engine/pimd',
+        '/usr/local/opnsense/scripts/pimd/engine/LICENSE', HOOK,
         '/usr/local/opnsense/service/conf/actions.d/actions_pimd.conf',
         '/usr/local/opnsense/service/templates/OPNsense/Pimd/pimd.conf',
         '/usr/local/opnsense/service/templates/OPNsense/Pimd/rc.conf.d',
         '/usr/local/opnsense/service/templates/OPNsense/Pimd/+TARGETS',
         '/usr/local/opnsense/scripts/pimd/i18n/ui/source.json',
         '/usr/local/opnsense/scripts/pimd/release-keys/xgs-release-key-13ed7f86.pub')],
-        [0o755, 0o755, 0o755, 0o755, 0o644, 0o644, 0o644, 0o644, 0o644, 0o644, 0o644])
+        [0o755] * 6 + [0o644] * 8)
     check('install.sh: the commit recorded for the self-update',
           '"commit": "%s"' % COMMIT in (box.read('/usr/local/share/os-pimd/installed.json') or ''), True)
 
@@ -384,7 +386,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # pre-deinstall does nothing in an upgrade; a removal: pimd stopped, then post-deinstall
     shutil.copytree(os.path.join(box.repo, 'src'), box.fake + LOCAL, dirs_exist_ok=True)
     for path in source_files():
-        os.chmod(box.fake + path, 0o755 if open(box.fake + path, 'rb').read(2) == b'#!' else 0o644)
+        os.chmod(box.fake + path, 0o755 if open(box.fake + path, 'rb').read(4)[:2] in (b'#!', b'\x7fE') else 0o644)
     box.write(box.fake + '/usr/local/sbin/configctl', '#!/bin/sh\nexec configctl "$@"\n', 0o755)
     box.write(box.fake + '/usr/local/etc/rc.d/configd', '#!/bin/sh\nservice configd "$@"\n', 0o755)
     box.python3()
@@ -455,7 +457,7 @@ check('every configd action the scripts, the hook and the page\'s API ask for is
 # Apply with the plugin off by the stop's exit, so a stop with nothing to stop has to be OK, and a pimd still
 # running after it an error.
 with open(os.path.join(ROOT, 'src/opnsense/service/conf/actions.d/actions_pimd.conf'), encoding='utf-8') as handle:
-    stop = re.search(r'^\[stop\]\ncommand:(.*)$', handle.read(), re.M).group(1)
+    stop, restart = re.findall(r'^\[(?:stop|restart)\]\ncommand:(.*)$', handle.read(), re.M)
 with tempfile.TemporaryDirectory() as tmp:
     rc = os.path.join(tmp, 'rc.d-pimd')
     running = os.path.join(tmp, 'running')
@@ -484,6 +486,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check('the stop action with pimd running: pimd stopped, OK', stopped(stop + ' ', True), (0, False))
     check('the stop action with a pimd that does not stop: an error, pimd still running',
           (stopped(stop + ' ', True, True)[0] != 0, os.path.exists(running)), (True, True))
+
+    # the restart action: two calls, as each asks engine.sh which pimd it is about
+    calls = os.path.join(tmp, 'calls')
+    Box.write(rc, '#!/bin/sh\necho "$1" >> %s\n[ "$1" != stop ]\n' % calls, 0o755)
+    done = subprocess.run(['sh', '-c', restart.replace(RC, rc) + ' '], capture_output=True, text=True, timeout=60)
+    with open(calls, encoding='utf-8') as handle:
+        check('the restart action: a stop and a start of their own, the start also with nothing to stop',
+              (done.returncode, handle.read().split()), (0, ['stop', 'start']))
 
 print('%d of %d checks failed' % (failures, checks) if failures else '%d checks passed' % checks)
 sys.exit(1 if failures else 0)

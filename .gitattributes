@@ -4,6 +4,8 @@
 # command and an rc script would fail in a way nobody would guess from the error.
 * text=auto eol=lf
 *.png binary
+# the compiled engine (tools/build-engine.sh)
+src/opnsense/scripts/pimd/engine/pimd binary
 
 # What an appliance carries is the archive of a commit: the release tarball the self-update
 # downloads, which GitHub makes with `git archive`, and what xgs-image-builder puts into an image
@@ -21,6 +23,7 @@ CONTRIBUTING.md export-ignore
 SECURITY.md export-ignore
 tools/add-copyright.py export-ignore
 tools/arabic_catalogue.py export-ignore
+tools/build-engine.sh export-ignore
 tools/check-code-language.py export-ignore
 tools/check-private-data.py export-ignore
 tools/check-strings.py export-ignore

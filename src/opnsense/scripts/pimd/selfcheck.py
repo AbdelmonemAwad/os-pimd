@@ -23,7 +23,7 @@ alone uses - the action that reloads the filter - is a warning.
 ITS CHECKS, beside the common ones (opnsense-rules, rules-render):
   judge_rules   IGMP's passes written with allow-opts: IGMP carries the router alert option, and pf drops a
                 packet with options unless its rule allows them - the hosts' reports would never reach pimd
-  pimd          the package's pimd and pimctl, which the service and the Status tab run: a warning
+  pimd          the package's rc script, pimctl and pimd, which the service and the Status tab rest on: a warning
 
 Never fails its caller: prints one JSON object and exits 0 (selfcheck_core.main()).
 """
