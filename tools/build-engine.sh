@@ -19,8 +19,9 @@
 #         config.h, config.log, and make's own lines
 #
 # On FreeBSD 15.1 amd64, the system the firewall runs, with autoconf and automake from its packages: the
-# compiler is the system's own, and no path or date of the machine goes into the program, so the same source
-# gives the same bytes. The checks build it anew and compare it with the one in the tree.
+# compiler and the linker are the system's own - the linker by its path, as cc takes the one of the package
+# binutils where that is installed - and no path or date of the machine goes into the program, so the same
+# source gives the same bytes. The checks build it anew and compare it with the one in the tree.
 #
 # The archive is the one FreeBSD's port net/pimd names, held to the SHA-256 of that port's distinfo, and
 # pimd is configured as that port configures it.
@@ -64,6 +65,7 @@ run() {	# what it says is shown where it fails, and not otherwise
 }
 run ./autogen.sh
 run env CFLAGS="-O2 -pipe -fstack-protector-strong -fno-strict-aliasing -ffile-prefix-map=${WORK}=." \
+    LDFLAGS="--ld-path=/usr/bin/ld.lld" \
     ./configure --prefix=/usr/local --sysconfdir=/usr/local/etc --localstatedir=/var --enable-netlink
 run make -C src pimd V=1
 [ -z "${KEEP}" ] || cp src/*.o config.h config.log "${WORK}/log" "${KEEP}/"
