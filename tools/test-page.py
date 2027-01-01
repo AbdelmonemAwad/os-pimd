@@ -146,9 +146,11 @@ function plain(v) { return v === null || v === undefined ? '' : String(v); }
 function say_held() {}
 function card(cls, icon, key, value, sub) { return [cls, plain(key), plain(value), plain(sub)]; }
 function $(target) {
-    if (target === '<tr/>' || target === '<td class="text-muted"/>' || target === '<td dir="auto"/>') {
+    if (['<tr/>', '<td class="text-muted"/>', '<td/>', '<bdi/>'].indexOf(target) >= 0) {
         const cells = [];
-        return {cells: cells, attr: function () { return this; }, text: function (t) { cells.push(plain(t)); return this; },
+        /* a value stands in an element of its own direction, never in the cell itself */
+        const bare = target === '<td/>' ? 'without a direction of its own: ' : '';
+        return {cells: cells, attr: function () { return this; }, text: function (t) { cells.push(bare + plain(t)); return this; },
                 append: function (x) { cells.push.apply(cells, x.cells); return this; }};
     }
     return {empty: function () { if (target === '#pm-cards') { cards = []; } else { filled[target] = []; } return this; },
