@@ -130,7 +130,9 @@
                 const $tr = $('<tr/>');
                 $.each(columns, function (j, column) {
                     const value = typeof column === 'function' ? column(row) : row[column];
-                    $tr.append($('<td dir="auto"/>').text(value === '' || value === undefined ? '-' : value));
+                    /* the value's own direction inside the cell, the page's for the cell: an address stands under its
+                       heading on a page written from right to left too */
+                    $tr.append($('<td/>').append($('<bdi/>').text(value === '' || value === undefined ? '-' : value)));
                 });
                 $body.append($tr);
             });
