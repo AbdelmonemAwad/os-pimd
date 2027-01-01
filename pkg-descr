@@ -13,6 +13,15 @@ default.
 Plugin Changelog
 ================
 
+1.0.8
+
+* With the interface in Arabic the values in the tables of the Status
+  tab stand under their headings. An address stood at the far side of
+  its column
+* The folder of the menu entry can be read by every user after an
+  install from a page too. A web GUI that runs as another user than root
+  would not have shown the entry
+
 1.0.7
 
 * With the rendezvous point on another firewall than the source's, a
