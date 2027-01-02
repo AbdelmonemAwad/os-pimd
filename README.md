@@ -22,6 +22,10 @@
 
 A page for pimd, the PIM-SM multicast router in FreeBSD's ports, for networks that need multicast routing beyond an IGMP proxy.
 
+**How to use its page**, tab by tab, with pictures and what each value means:
+[the user guide](https://npuforge.org/docs/manual/pim-multicast/), and
+[the same in Arabic](https://npuforge.org/ar/manual/pim-multicast/).
+
 > **1.0.8, the latest release (2027-01-01); 1.0.0 was the first (2026-12-02).** 1.0.8 puts the values of the
 > Status tab under their headings on an Arabic page; 1.0.7 brings a stream to the receivers that joined
 > before its source began, with the rendezvous point on any of the firewalls;
@@ -121,8 +125,6 @@ decide. The change is one condition: [`switch-on-register.diff`](src/opnsense/sc
 
 ## Not yet, and why
 
-- **photographs of the page** - it was opened and used in a browser on the XGS 136
-  ([What is tested](#what-is-tested)); its photographs wait on the sitting at which the pages' are taken.
 - **an update from a release** - os-xgs-npu lists this plugin on its *Plugins* tab since 0.2.0-alpha.2.
   The update to 1.0.2 ran on the second XGS 3300 on 2026-12-21 through that tab's own runner,
   `plugins.py update os-pimd`, called from a shell - one of the seven plugins updated there that evening, of which
